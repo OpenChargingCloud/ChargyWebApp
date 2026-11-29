@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
-import coreI18n from "@open-charging-cloud/chargy-core/i18n.json";
+import coreI18n from "@open-charging-cloud/chargy-gui/i18n.json";
 import webAppI18n from "../src/i18n.json";
 import { formatDuration, formatTimeOfDay } from "../src/ts/i18nFormat";
 

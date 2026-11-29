@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {afterEach,beforeEach,describe,expect,test,vi} from 'vitest';
-import {IsAChargeTransparencyLiveLink,readLiveSessionDocument} from '@open-charging-cloud/chargy-core';
+import {IsAChargeTransparencyLiveLink,readLiveSessionDocument} from '@open-charging-cloud/chargy-gui';
 import {observeRejectedLiveCandidate,restoreObservedLive,prepareLivePOIState,checkLivePOISession,originalLiveInput} from '../src/ts/livePOISession';
 import {MemoryPOIObservedHistory} from '../src/ts/poiObservedHistory';
 import {readSessionPOIEvidence,exportSessionPOIEvidence,replaceSessionPOIEvidence} from '../src/ts/sessionPOIData';
@@ -95,5 +95,7 @@ describe('Complete POI live pilot',()=>{
     test('original input discovery preserves bytes rather than serializing runtime verification fields',()=>{
         expect(originalLiveInput(file('00-waiting'))).toBe(file('00-waiting'));
         expect(readLiveSessionDocument(file('00-waiting'),now).readings).toHaveLength(0);
+        const pngBytes=new Uint8Array([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0xff,0xfe]);
+        expect(originalLiveInput([{name:'ChargeTransparencyLiveLink_2.png',type:'image/png',data:pngBytes}])).toBeUndefined();
     });
 });

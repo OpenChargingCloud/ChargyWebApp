@@ -1,5 +1,5 @@
 import { expect, vi }     from 'vitest';
-import { Chargy }         from '@open-charging-cloud/chargy-core';
+import { Chargy }         from '@open-charging-cloud/chargy-gui';
 import { DOMParser as OozcitakDOMParser } from '@oozcitak/dom';
 import { readFileSync }   from "node:fs";
 import {
@@ -10,7 +10,7 @@ import {
 import {
     IsAChargeTransparencyRecord,
     IsAChargeTransparencyLiveLink
-} from '@open-charging-cloud/chargy-core';
+} from '@open-charging-cloud/chargy-gui';
 import type {
     IMeasurement,
     IMeasurementValue,
@@ -19,9 +19,9 @@ import type {
     IFileInfo,
     ISessionCryptoResult,
     IValidationRules
-} from '@open-charging-cloud/chargy-core';
+} from '@open-charging-cloud/chargy-gui';
 
-import coreI18n  from '@open-charging-cloud/chargy-core/i18n.json';
+import coreI18n  from '@open-charging-cloud/chargy-gui/i18n.json';
 import localI18n from '../src/i18n.json';
 
 type DetectionResult = Awaited<ReturnType<Chargy["DetectAndConvertContentFormat"]>>;

@@ -32,6 +32,7 @@ const { values } = parseArgs({
 });
 const build = path.resolve(values['build-dir']);
 const pdfFixture = path.join(repo, 'tests/fixtures/SAFE/SAFE-Testdata-02_withXMLNamespace.pdf');
+const liveLinkPngFixture = path.join(repo, 'tests/fixtures/ChargeTransparencyLive/ChargeTransparencyLiveLink_2.png');
 const packageJson = JSON.parse(await readFile(path.join(repo, 'package.json'), 'utf8'));
 
 const mime = {
@@ -291,15 +292,17 @@ try {
     await page.setInputFiles('#fileInput', pdfFixture);
     await page.locator('#chargingSessions .chargingSession').first().waitFor({ timeout: 15_000 });
     const sessionCheck = await page.evaluate(() => ({
-        count:    document.querySelectorAll('#chargingSessions .chargingSession').length,
-        status:   document.querySelector('#chargingSessions .chargingSession .verificationStatus')?.textContent?.trim(),
-        role:     document.querySelector('#chargingSessions .chargingSession')?.getAttribute('role'),
-        tabIndex: document.querySelector('#chargingSessions .chargingSession')?.getAttribute('tabindex')
+        count:           document.querySelectorAll('#chargingSessions .chargingSession').length,
+        status:          document.querySelector('#chargingSessions .chargingSession .verificationStatus')?.textContent?.trim(),
+        role:            document.querySelector('#chargingSessions .chargingSession')?.getAttribute('role'),
+        tabIndex:        document.querySelector('#chargingSessions .chargingSession')?.getAttribute('tabindex'),
+        sessionPOICount: document.querySelectorAll('.sessionPOI').length
     }));
     assert.equal(sessionCheck.count, 1);
     assert.equal(sessionCheck.status, 'Gültiger Ladevorgang');
     assert.equal(sessionCheck.role, 'button');
     assert.equal(sessionCheck.tabIndex, '0');
+    assert.equal(sessionCheck.sessionPOICount, 0, 'Records without WWCP_POI data must not render a .sessionPOI section');
 
     const firstRow = page.locator('.measurementValueRows .measurementValue').first();
     await firstRow.focus();
@@ -331,7 +334,22 @@ try {
     assert.match(enCheck.sessionProductText, /Charging duration /);
     assert.ok(!enCheck.firstTimestampText.includes('Uhr'), `English timestamp should omit German Uhr: ${enCheck.firstTimestampText}`);
 
-    // 9. XSS regression check: untrusted HTML in loaded transparency payload stays inert text
+    // 9. Binary QR-code PNG LiveLink: decodes without UTF-8 decode crash and hides .sessionPOI when no POI data is present
+    await page.click('#backButton');
+    await page.setInputFiles('#fileInput', liveLinkPngFixture);
+    await page.locator('#chargingSessions .liveLink, #chargingSessions .chargingSession').first().waitFor({ timeout: 15_000 });
+    const liveLinkPngCheck = await page.evaluate(() => ({
+        rendered:        document.querySelectorAll('#chargingSessions .liveLink, #chargingSessions .chargingSession').length,
+        sessionPOICount: document.querySelectorAll('.sessionPOI').length
+    }));
+    assert.ok(liveLinkPngCheck.rendered > 0, 'Binary QR-code PNG LiveLink must render');
+    assert.equal(liveLinkPngCheck.sessionPOICount, 0, 'LiveLink without WWCP_POI data must not render a .sessionPOI section');
+    if (await page.locator('#liveLinkTrustDialog').isVisible()) {
+        await page.keyboard.press('Escape');
+        await page.locator('#liveLinkTrustDialog').waitFor({ state: 'hidden', timeout: 5_000 });
+    }
+
+    // 10. XSS regression check: untrusted HTML in loaded transparency payload stays inert text
     await page.click('#backButton');
     const xssPayload = '<img src=x onerror="window.__xssExecuted=true">';
     const maliciousCTR = JSON.stringify({
@@ -361,7 +379,7 @@ try {
     assert.equal(xssCheck.executed, false, 'Untrusted record content must never execute scripts');
     assert.equal(xssCheck.injectedImgs, 0, 'Untrusted record content must never inject HTML elements');
 
-    // 10. Verify zero CSP violations, zero page errors, and zero same-origin HTTP errors
+    // 11. Verify zero CSP violations, zero page errors, and zero same-origin HTTP errors
     const domCspViolations = await page.evaluate(() => window.__cspViolations);
     assert.deepEqual(domCspViolations, [], `DOM CSP violations detected: ${JSON.stringify(domCspViolations)}`);
     assert.deepEqual(cspConsoleViolations, [], `Console CSP violations detected: ${JSON.stringify(cspConsoleViolations)}`);
@@ -382,6 +400,7 @@ try {
             'dynamic-sha512-integrity',
             'pdf-a3-under-strict-csp',
             'de-to-en-i18n',
+            'binary-qr-livelink-png',
             'xss-regression'
         ]
     }, null, 2));

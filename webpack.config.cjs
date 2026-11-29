@@ -84,7 +84,8 @@ const scriptSrc = mode === 'production'
   : "'self' 'unsafe-eval'";
 
 const chargyCorePackageName  = '@open-charging-cloud/chargy-core';
-const chargyCorePackage      = packageLock.packages?.[`node_modules/${chargyCorePackageName}`];
+const chargyCorePackage      = packageLock.packages?.[`node_modules/${chargyCorePackageName}`]
+                            ?? packageLock.packages?.[`node_modules/@open-charging-cloud/chargy-gui/node_modules/${chargyCorePackageName}`];
 const chargyCoreIntegrity    = chargyCorePackage?.integrity ?? '';
 const chargyCoreSHA512       = chargyCoreIntegrity.startsWith('sha512-')
   ? Buffer.from(chargyCoreIntegrity.substring('sha512-'.length), 'base64').toString('hex')
@@ -113,11 +114,7 @@ const aboutPackageMetadata = {
     'stream-http',
     'url',
     'vm-browserify',
-    'elliptic',
-    'moment',
-    'asn1.js',
     'buffer',
-    'base32-decode',
     'leaflet',
     'leaflet.awesome-markers',
     'chart.js',
@@ -193,7 +190,10 @@ module.exports = {
       {
         test: /\.js$/,
         enforce: 'pre',
-        include: path.resolve(__dirname, 'node_modules/@open-charging-cloud/chargy-core'),
+        include: [
+          path.resolve(__dirname, 'node_modules/@open-charging-cloud/chargy-gui'),
+          path.resolve(__dirname, 'node_modules/@open-charging-cloud/chargy-core')
+        ],
         use: ['source-map-loader']
       },
       {
