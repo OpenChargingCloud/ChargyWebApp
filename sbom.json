@@ -3,9 +3,9 @@
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
   "version": 1,
-  "serialNumber": "urn:uuid:1f3e275b-434a-4315-ab00-95c605a8cfea",
+  "serialNumber": "urn:uuid:c8ed2790-1ccf-4988-a148-d1f87043129d",
   "metadata": {
-    "timestamp": "2026-11-29T17:03:16.690Z",
+    "timestamp": "2026-11-29T17:18:51.625Z",
     "tools": {
       "components": [
         {
@@ -396,8 +396,8 @@
       "type": "library",
       "name": "chargy-gui",
       "group": "@open-charging-cloud",
-      "version": "0.1.0",
-      "bom-ref": "chargytransparenzsoftware@1.4.7|@open-charging-cloud/chargy-gui@0.1.0",
+      "version": "0.1.1",
+      "bom-ref": "chargytransparenzsoftware@1.4.7|@open-charging-cloud/chargy-gui@0.1.1",
       "author": "GraphDefined GmbH",
       "description": "Shared HTML/DOM presentation components for Chargy Web, Desktop and Mobile transparency applications, strictly separated from ChargyCore under WELMEC 7.2 / PTB-A 50.7.",
       "licenses": [
@@ -408,7 +408,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/%40open-charging-cloud/chargy-gui@0.1.0",
+      "purl": "pkg:npm/%40open-charging-cloud/chargy-gui@0.1.1",
       "externalReferences": [
         {
           "url": "git+https://github.com/OpenChargingCloud/ChargyGUI.TS.git",
@@ -426,7 +426,7 @@
           "comment": "as detected from PackageJson property \"bugs.url\""
         },
         {
-          "url": "https://registry.npmjs.org/@open-charging-cloud/chargy-gui/-/chargy-gui-0.1.0.tgz",
+          "url": "https://registry.npmjs.org/@open-charging-cloud/chargy-gui/-/chargy-gui-0.1.1.tgz",
           "type": "distribution",
           "comment": "as detected from npm-ls property \"resolved\""
         }
@@ -29470,7 +29470,7 @@
         "chargytransparenzsoftware@1.4.7|@fortawesome/fontawesome-free@7.3.1",
         "chargytransparenzsoftware@1.4.7|@noble/hashes@2.4.0",
         "chargytransparenzsoftware@1.4.7|@oozcitak/dom@3.0.0",
-        "chargytransparenzsoftware@1.4.7|@open-charging-cloud/chargy-gui@0.1.0",
+        "chargytransparenzsoftware@1.4.7|@open-charging-cloud/chargy-gui@0.1.1",
         "chargytransparenzsoftware@1.4.7|@open-charging-cloud/totp@0.3.1",
         "chargytransparenzsoftware@1.4.7|@open-charging-cloud/wwcp-poi@0.2.0",
         "chargytransparenzsoftware@1.4.7|@types/leaflet@1.9.22",
@@ -29548,7 +29548,7 @@
       ]
     },
     {
-      "ref": "chargytransparenzsoftware@1.4.7|@open-charging-cloud/chargy-gui@0.1.0",
+      "ref": "chargytransparenzsoftware@1.4.7|@open-charging-cloud/chargy-gui@0.1.1",
       "dependsOn": [
         "chargytransparenzsoftware@1.4.7|@noble/hashes@2.4.0",
         "chargytransparenzsoftware@1.4.7|@open-charging-cloud/chargy-core@0.19.0",
