@@ -10,6 +10,8 @@ import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import {canonicalJSONBytes as jcs} from '@open-charging-cloud/chargy-core';
 import { parseJSON, prettyJSON, TrustAnchor } from '@open-charging-cloud/wwcp-poi';
+import {fitsViewport} from './browserLayout.mjs';
+import {openArchive} from './archiveBrowser.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const { values } = parseArgs({ options: {
@@ -157,7 +159,7 @@ try {
     await send('03-completed');await stage('complete',3);await live.scrollIntoViewIfNeeded();
     await page.screenshot({path:path.join(output,imageNames[3]),animations:'disabled',scale:'css'});
     const endRequests=liveRequests;await page.waitForTimeout(5500);assert.equal(liveRequests,endRequests);
-    await page.setViewportSize({width:390,height:844});await live.scrollIntoViewIfNeeded();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.setViewportSize({width:390,height:844});await live.scrollIntoViewIfNeeded();assert.ok(await fitsViewport(page));
     await page.screenshot({path:path.join(output,imageNames[4]),animations:'disabled',scale:'css'});await page.setViewportSize(viewport);
     await page.locator('.historicalSessionResult [data-action=save-evidence]').click();await page.getByText('Evidence archived',{exact:true}).waitFor();
     await archives();const card=page.locator('[data-archive-id]');await card.waitFor();
@@ -166,8 +168,8 @@ try {
     assert.equal(archive.poiEvidence.liveDocuments.length,4);assert.equal(archive.poiEvidence.liveDocuments[0],fixtures.session);
     assert.equal(archive.poiEvidence.priceEvidence,JSON.parse(await fixture('01-start')).poiEvidence.priceEvidence);
     assert.equal(archive.chargingSessions[0].measurements[0].values.length,3);
-    await card.locator('[data-action=open-archive]').click();await page.locator('.historicalSessionResult[data-state=valid]').waitFor();await page.locator('.sessionPriceResult[data-state=valid]').waitFor();
-    await page.reload({waitUntil:'networkidle'});await archives();await card.locator('[data-action=open-archive]').click();await page.locator('.sessionPriceResult[data-state=valid]').waitFor();
+    await openArchive(page,card);await page.locator('.historicalSessionResult[data-state=valid]').waitFor();await page.locator('.sessionPriceResult[data-state=valid]').waitFor();
+    await page.reload({waitUntil:'networkidle'});await archives();await openArchive(page,card);await page.locator('.sessionPriceResult[data-state=valid]').waitFor();
     // Exercise a real explicit price download after live preparation made immutable evidence copies.
     const oldArchiveId=await card.getAttribute('data-archive-id');
     const key=createPrivateKey({key:Buffer.concat([Buffer.from('302e020100300506032b657004220420','hex'),Buffer.alloc(32,161)]),format:'der',type:'pkcs8'});
@@ -186,7 +188,7 @@ try {
     const networkExport=JSON.parse(await readFile(await(await networkDownload).path(),'utf8'));
     assert.equal(networkExport.poiEvidence.liveDocuments[1],JSON.stringify(downloadSeries[0]));
     assert.equal(networkExport.poiEvidence.sessionId,networkExport.chargingSessions[0]['@id']);
-    await downloadedArchive.locator('[data-action=open-archive]').click();await page.locator('.historicalSessionResult[data-state=valid]').waitFor();await page.locator('.sessionPriceResult[data-state=valid]').waitFor();
+    await openArchive(page,downloadedArchive);await page.locator('.historicalSessionResult[data-state=valid]').waitFor();await page.locator('.sessionPriceResult[data-state=valid]').waitFor();
     await archives();await downloadedArchive.locator('[data-action=delete-archive]').click();await downloadedArchive.waitFor({state:'detached'});assert.equal(await card.count(),1);
     // A different genuine price offer cannot silently rebind this fixed-price session.
     await drop(fixtures.session);await stage('waiting',0);await send('01-start');await stage('start',1);
@@ -233,7 +235,7 @@ try {
     await page.locator('.sessionMeterKeyResult[data-check=verified]').waitFor();
     await page.evaluate(()=>{window.liveHeld=false;window.liveDigestFinished=false;crypto.subtle.digest=window.liveDelayedDigest;});
     await send('02-intermediate');await page.waitForFunction(()=>window.liveHeld===true);
-    await archives();await card.locator('[data-action=open-archive]').click();await page.locator('.historicalSessionResult[data-state=valid]').waitFor();
+    await archives();await openArchive(page,card);await page.locator('.historicalSessionResult[data-state=valid]').waitFor();
     await page.evaluate(()=>window.releaseLiveDigest());await page.waitForFunction(()=>window.liveDigestFinished===true);
     assert.equal(await live.count(),0);assert.equal(await page.locator('.measurementValueRows > .measurementValue').count(),3);
     await page.evaluate(()=>{crypto.subtle.digest=window.liveOriginalDigest;});

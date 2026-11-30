@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { parseJSON, prettyJSON, TrustAnchor } from '@open-charging-cloud/wwcp-poi';
+import {fitsViewport} from './browserLayout.mjs';
+import {openArchive} from './archiveBrowser.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const { values } = parseArgs({ options: {
@@ -160,18 +162,18 @@ try {
     const exported=await readFile(await (await download).path(),'utf8');
     assert.ok(JSON.parse(exported).poiEvidence.historicalEvidence);
     assert.match(JSON.parse(exported).poiEvidence.archiveAudit,/audit-only; never restored as authorization/);
-    await card.locator('[data-action=open-archive]').click(); await page.locator('.historicalSessionResult[data-state=valid]').waitFor();
+    await openArchive(page,card); await page.locator('.historicalSessionResult[data-state=valid]').waitFor();
     await page.setViewportSize({width:390,height:844}); await history.scrollIntoViewIfNeeded();
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.ok(await fitsViewport(page));
     await page.screenshot({path:path.join(output,imageNames[3]),animations:'disabled',scale:'css'});
     await page.setViewportSize(viewport);
     await page.reload({waitUntil:'networkidle'}); await enterArchives(); await card.waitFor();
-    await card.locator('[data-action=open-archive]').click(); await page.locator('.historicalSessionResult[data-state=valid]').waitFor();
+    await openArchive(page,card); await page.locator('.historicalSessionResult[data-state=valid]').waitFor();
     // Removing an anchor removes authorization, not the independently retained archival evidence.
     await page.locator('#settingsButton').click(); await page.locator('#settingsTrustManagementEntry').click();
     await page.locator('#settingsTrustManagement').getByRole('button',{name:'Trust Anchors',exact:true}).click();
     await page.locator('[data-anchor-id]').getByRole('button',{name:'Delete trust anchor',exact:true}).click();
-    await enterArchives(); await card.waitFor(); await card.locator('[data-action=open-archive]').click();
+    await enterArchives(); await card.waitFor(); await openArchive(page,card);
     await panel.getByRole('button',{name:'Inspect supplied TrustAnchor …',exact:true}).waitFor();
     assert.equal(await page.locator('.historicalSessionResult[data-state=valid]').count(),0);
     await authorize();
@@ -194,7 +196,9 @@ try {
     await drop(await readFile(path.join(repo,'tests/fixtures/POIHistory/key-rotation.chargy'),'utf8'));
     await page.locator('.historicalSessionResult[data-state=warning]').waitFor();
     assert.match(await history.textContent(),/Original measurement signatures valid/); assert.match(await history.textContent(),/Conflict/);
-    await drop(main.replace('1011','1012')); await page.locator('.historicalSessionResult[data-state=warning]').waitFor();
+    // A tampered signed reading is an invalid meter signature, not merely an unproven association.
+    await drop(main.replace('1011','1012')); await page.locator('.historicalSessionResult[data-state=invalid]').waitFor();
+    assert.match(await history.textContent(),/At least one measurement signature is invalid with the proven key/);
     assert.match(await history.textContent(),/Historical association not proven for these original readings/);
     // Delay the real digest, withdraw one holder, then ensure the final current-policy read refuses success.
     await page.evaluate(()=>{
@@ -227,7 +231,7 @@ try {
     await page.evaluate(()=>window.releaseHistoryDigest());await page.waitForFunction(()=>window.historyDigestCompleted===true);
     assert.equal(await page.locator('.historicalSessionResult[data-state=valid]').count(),0);
     await page.evaluate(()=>{crypto.subtle.digest=window.historyOriginalDigest;});
-    await card.locator('[data-action=open-archive]').click();await page.locator('.historicalSessionResult[data-state=valid]').waitFor();
+    await openArchive(page,card);await page.locator('.historicalSessionResult[data-state=valid]').waitFor();
     await enterArchives(); await card.locator('[data-action=delete-archive]').click();
     await page.getByText('No evidence archived.',{exact:true}).waitFor();
     // An unknown expired bootstrap can also be inspected/imported as a historical reference without a live server.

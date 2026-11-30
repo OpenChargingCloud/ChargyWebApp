@@ -9,6 +9,7 @@ import path from 'node:path';
 import {chromium} from 'playwright';
 import {parseJSON,prettyJSON,TrustAnchor} from '@open-charging-cloud/wwcp-poi';
 import {resetObservedPOIHistory} from './observedHistoryBrowser.mjs';
+import {fitsViewport} from './browserLayout.mjs';
 
 const repo=fileURLToPath(new URL('../',import.meta.url));
 const {values}=parseArgs({options:{'build-dir':{type:'string',default:path.join(repo,'build')},'output-dir':{type:'string',default:path.join(repo,'documentation/screenshots/poi-observed-versions')}}});
@@ -129,7 +130,7 @@ try{
     assert.ok((await readJournal(page))[0].state.conflicts.some(item=>item.kind==='checkpoint'));
     const management=await enter(page,'Observed versions');await capture(4,management);
     await management.locator('[data-action=reset-observations]').click();await management.locator('[data-action=confirm-reset-observations]').waitFor();await capture(5,management);
-    await page.setViewportSize({width:390,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await capture(6,management);await page.setViewportSize(viewport);
+    await page.setViewportSize({width:390,height:844});assert.ok(await fitsViewport(page));await capture(6,management);await page.setViewportSize(viewport);
     const oldGeneration=(await readJournal(page))[0].generation;await management.locator('[data-action=confirm-reset-observations]').click();await management.getByText('No observed versions.',{exact:true}).waitFor();
     const empty=(await readJournal(page))[0];assert.notEqual(empty.generation,oldGeneration);assert.equal(empty.state.points.length,0);assert.equal(empty.state.conflicts.length,0);
     await other.getByText('Observed history reset. Reopen data to check again.',{exact:true}).waitFor();

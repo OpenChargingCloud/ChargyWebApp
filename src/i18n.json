@@ -523,6 +523,10 @@
         "de": "Archivierte Evidenz löschen",
         "en": "Delete archived evidence"
     },
+    "nextItemLabel": {
+        "de": "Weitere anzeigen",
+        "en": "Show more"
+    },
     "poiHistoryExport": {
         "de": "Ladevorgang mit Evidenz exportieren",
         "en": "Export session with evidence"

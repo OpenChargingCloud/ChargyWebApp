@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { parseJSON, prettyJSON, TrustAnchor } from '@open-charging-cloud/wwcp-poi';
+import {fitsViewport} from './browserLayout.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const { values } = parseArgs({ options: {
@@ -138,7 +139,7 @@ try {
     await price.locator(':scope > details > summary').click();assert.match(await price.textContent(),/ML-DSA-65/);
     await capturePrice(2);
     await drop(main);await settled('valid');await page.setViewportSize({width:390,height:844});
-    await price.scrollIntoViewIfNeeded();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await price.scrollIntoViewIfNeeded();assert.ok(await fitsViewport(page));
     await page.screenshot({path:path.join(output,imageNames[3]),animations:'disabled',scale:'css'});
     await price.locator(':scope > details > summary').click();assert.ok(await price.evaluate(element=>element.scrollWidth<=element.clientWidth));
     await page.setViewportSize(viewport);

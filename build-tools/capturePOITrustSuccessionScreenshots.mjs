@@ -9,6 +9,7 @@ import path from 'node:path';
 import {chromium} from 'playwright';
 import {parseJSON,prettyJSON,TrustAnchor} from '@open-charging-cloud/wwcp-poi';
 import {resetObservedPOIHistory} from './observedHistoryBrowser.mjs';
+import {fitsViewport} from './browserLayout.mjs';
 
 const repo=fileURLToPath(new URL('../',import.meta.url));
 const {values}=parseArgs({options:{'build-dir':{type:'string',default:path.join(repo,'build')},'output-dir':{type:'string',default:path.join(repo,'documentation/screenshots/poi-trust-succession')}}});
@@ -112,7 +113,7 @@ try{
     await epochManagement.getByRole('button',{name:'Load and verify station proof',exact:true}).click();await epochManagement.locator('.poiStationVerdict[data-state=valid]').waitFor();
     const journal=await readJournal(epochPage);assert.equal(journal[0].state.heads['["station","network"]'].epoch,'2');assert.ok(journal[0].state.points.some(point=>point.kind==='station'&&point.epoch===''));
     await epochPage.screenshot({path:path.join(output,screenshots[6]),animations:'disabled'});
-    await network(epochPage);await epochPage.setViewportSize({width:390,height:844});assert.ok(await epochPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await network(epochPage);await epochPage.setViewportSize({width:390,height:844});assert.ok(await fitsViewport(epochPage));
     await epochPage.locator('.trustTransitionManager').scrollIntoViewIfNeeded();await epochPage.screenshot({path:path.join(output,screenshots[7]),animations:'disabled'});
     assert.deepEqual(failures,[]);assert.equal(await page.locator('webpack-dev-server-client-overlay').count(),0);
     await writeFile(path.join(output,'capture-info.json'),JSON.stringify({command:'npm run docs:screenshots:poi-succession',browser:browser.version(),viewport,mobileViewport:{width:390,height:844},fixedTime,screenshots,

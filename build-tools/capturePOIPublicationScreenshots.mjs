@@ -9,6 +9,7 @@ import path from 'node:path';
 import {chromium} from 'playwright';
 import {parseJSON,prettyJSON,TrustAnchor} from '@open-charging-cloud/wwcp-poi';
 import {resetObservedPOIHistory} from './observedHistoryBrowser.mjs';
+import {fitsViewport} from './browserLayout.mjs';
 const repo=fileURLToPath(new URL('../',import.meta.url));
 const {values}=parseArgs({options:{'build-dir':{type:'string',default:path.join(repo,'build')},'output-dir':{type:'string',default:path.join(repo,'documentation/screenshots/poi-publication')}}});
 const build=path.resolve(values['build-dir']),output=path.resolve(values['output-dir']);await mkdir(output,{recursive:true});
@@ -74,7 +75,7 @@ try{
     const archives=await enter(page,'Session evidence');const downloadPromise=page.waitForEvent('download');await archives.locator('[data-action=export-archive]').click();const download=await downloadPromise,exported=await readFile(await download.path(),'utf8');
     assert.match(exported,/public-price-retrieval/);await page.reload({waitUntil:'networkidle'});await enter(page,'Session evidence');await page.locator('[data-action=open-archive]').click();await page.locator('.sessionPriceResult[data-before-start=witnessed]').waitFor();
     const other=await newPage();await drop(other,await fixture('session-before-start.chargy'));await other.locator('.sessionPriceResult[data-before-start=witnessed]').waitFor();
-    await enter(page,'Publication witnesses');await page.setViewportSize(mobile);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await capture(6,page.locator('.poiWitnessManagement'));await page.setViewportSize(viewport);
+    await enter(page,'Publication witnesses');await page.setViewportSize(mobile);assert.ok(await fitsViewport(page));await capture(6,page.locator('.poiWitnessManagement'));await page.setViewportSize(viewport);
     await page.locator('[data-witness-id="DEMO-WITNESS-B"] [data-action=remove-witness]').click();await other.getByText('Witness policy changed. Reopen data to check again.',{exact:true}).waitFor();assert.equal(await other.locator('.sessionPriceResult[data-before-start=witnessed]').count(),0);
     await drop(page,exported);await page.locator('.sessionPriceResult[data-state=valid][data-before-start=not-proven]').waitFor();await capture(5,price.locator('.poiPricePublication'));await other.close();
     const policyManager=await enter(page,'Publication witnesses');await policyManager.locator('[data-action=witness-policy-text]').fill(await fixture('witness-policy.json'));await policyManager.locator('[data-action=review-witness-policy]').click();await policyManager.locator('[data-action=accept-witness-policy]').click();await policyManager.locator('[data-witness-id="DEMO-WITNESS-B"]').waitFor();
