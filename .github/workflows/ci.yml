@@ -210,3 +210,11 @@ jobs:
           name: chargy-webapp
           path: build/
           if-no-files-found: error
+
+      - name: Upload SBOM
+        if: ${{ matrix.leg == 'ubuntu-node-26' && success() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: chargy-webapp-sbom
+          path: sbom.json
+          if-no-files-found: error
