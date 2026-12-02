@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { parseJSON, prettyJSON, TrustAnchor } from '@open-charging-cloud/wwcp-poi';
+import { fitsViewport } from './browserLayout.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const { values } = parseArgs({ options: {
@@ -136,7 +137,7 @@ try {
     await panel.locator('.sessionPOIStatus').scrollIntoViewIfNeeded();
     assert.ok((await panel.boundingBox()).width >= 300);
     assert.equal(await page.locator('#chargingSessions > .chargingSession > .verificationStatus').evaluate(element => getComputedStyle(element).position), 'static');
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.ok(await fitsViewport(page));
     await page.screenshot({ path: path.join(output, imageNames[3]), animations: 'disabled', scale: 'css' });
     await page.setViewportSize(viewport);
     await panel.locator('.sessionPOIDetails > summary').click();

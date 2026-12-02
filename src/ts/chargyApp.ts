@@ -698,6 +698,9 @@ export class ChargyApp {
     private readonly applicationHashDiv:                 HTMLDivElement;
     private readonly applicationHashValueDiv:            HTMLDivElement;
     private readonly equalityCheckDiv:                   HTMLDivElement;
+    private readonly chargyGuiHashDiv:                   HTMLDivElement;
+    private readonly chargyGuiHashTextDiv:               HTMLDivElement;
+    private readonly chargyGuiHashValueDiv:              HTMLDivElement;
     private readonly chargyCoreHashDiv:                  HTMLDivElement;
     private readonly chargyCoreHashTextDiv:              HTMLDivElement;
     private readonly chargyCoreHashValueDiv:             HTMLDivElement;
@@ -862,6 +865,10 @@ export class ChargyApp {
         this.applicationHashDiv                       = document.getElementById('applicationHash')                          as HTMLDivElement;
         this.applicationHashValueDiv                  = this.applicationHashDiv.querySelector(".hashValue")                 as HTMLDivElement;
         this.equalityCheckDiv                         = this.applicationHashDiv.querySelector("#equalityCheck")              as HTMLDivElement;
+
+        this.chargyGuiHashDiv                         = document.getElementById('chargyGuiHash')                            as HTMLDivElement;
+        this.chargyGuiHashTextDiv                     = this.chargyGuiHashDiv.  querySelector(".hashLabel")                 as HTMLDivElement;
+        this.chargyGuiHashValueDiv                    = this.chargyGuiHashDiv.  querySelector(".hashValue")                 as HTMLDivElement;
 
         this.chargyCoreHashDiv                        = document.getElementById('chargyCoreHash')                           as HTMLDivElement;
         this.chargyCoreHashTextDiv                    = this.chargyCoreHashDiv. querySelector(".hashLabel")                 as HTMLDivElement;
@@ -1842,6 +1849,9 @@ export class ChargyApp {
                 setLocalizedContent(element, this.chargy.GetLocalizedMessage(key));
         }
 
+        this.chargyGuiHashTextDiv.textContent =
+            this.chargy.GetLocalizedMessage("chargyGuiHashLabel").replace("{version}", guiPackageJson.version);
+
         this.chargyCoreHashTextDiv.textContent =
             this.chargy.GetLocalizedMessage("chargyCoreHashLabel").replace("{version}", corePackageJson.version);
 
@@ -1974,6 +1984,7 @@ export class ChargyApp {
                 (this.openSourceLibsDiv.querySelector("#chargyVersion")          as HTMLSpanElement).textContent = this.appVersion;
                 (this.openSourceLibsDiv.querySelector("#chargyGUIVersion")       as HTMLSpanElement).textContent = guiPackageJson.version;
                 (this.openSourceLibsDiv.querySelector("#chargyCoreVersion")      as HTMLSpanElement).textContent = corePackageJson.version;
+                 this.chargyGuiHashValueDiv.textContent  = formatSHA512Groups(__CHARGY_GUI_SHA512__);
                  this.chargyCoreHashValueDiv.textContent = formatSHA512Groups(__CHARGY_CORE_SHA512__);
 
             if (this.packageJson.devDependencies)

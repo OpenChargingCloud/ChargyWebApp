@@ -277,14 +277,21 @@ try {
     }, { timeout: 10_000 });
     const aboutInfo = await page.evaluate(() => ({
         appVersion:        document.getElementById('appVersion')?.textContent?.trim(),
+        chargyGUIVersion:  document.getElementById('chargyGUIVersion')?.textContent?.trim(),
         chargyCoreVersion: document.getElementById('chargyCoreVersion')?.textContent?.trim(),
         webpackVersion:    document.getElementById('webpack')?.textContent?.trim(),
         appHash:           document.querySelector('#applicationHash .hashValue')?.textContent?.replace(/\s+/g, '') ?? '',
+        guiHash:           document.querySelector('#chargyGuiHash .hashValue')?.textContent?.replace(/\s+/g, '') ?? '',
+        coreHash:          document.querySelector('#chargyCoreHash .hashValue')?.textContent?.replace(/\s+/g, '') ?? '',
+        guiLicenseHref:    document.querySelector('#chargyGUIVersion')?.closest('.lib')?.querySelector('a.linkButton')?.getAttribute('href') ?? '',
         externalLinks:     document.querySelectorAll('#aboutScreen a.linkButton[target="_blank"][rel="noopener noreferrer"]').length
     }));
     assert.equal(aboutInfo.appVersion, packageJson.version, 'About version must match package.json');
-    assert.ok(aboutInfo.chargyCoreVersion && aboutInfo.webpackVersion, 'About dependency versions must be populated');
+    assert.ok(aboutInfo.chargyGUIVersion && aboutInfo.chargyCoreVersion && aboutInfo.webpackVersion, 'About dependency versions must be populated');
     assert.equal(aboutInfo.appHash, expectedAppHash, 'Computed application SHA-512 must match independent build hash');
+    assert.match(aboutInfo.guiHash, /^[0-9a-f]{128}$/, 'Chargy GUI SHA-512 must be populated on About screen');
+    assert.match(aboutInfo.coreHash, /^[0-9a-f]{128}$/, 'Chargy Core SHA-512 must be populated on About screen');
+    assert.equal(aboutInfo.guiLicenseHref, 'https://github.com/OpenChargingCloud/ChargyGUI.TS/blob/master/LICENSE', 'Chargy GUI license link must point to master');
     assert.ok(aboutInfo.externalLinks >= 35, `Expected semantic external links in #aboutScreen, got ${aboutInfo.externalLinks}`);
     await page.click('#backButton');
 
@@ -318,6 +325,7 @@ try {
     const enCheck = await page.evaluate(() => ({
         lang:               document.documentElement.lang,
         title:              document.title,
+        guiHashLabel:       document.querySelector('#chargyGuiHash .hashLabel')?.textContent?.trim() ?? '',
         coreHashLabel:      document.querySelector('#chargyCoreHash .hashLabel')?.textContent?.trim() ?? '',
         updateMessage:      document.querySelector('#updateAvailableScreen p')?.textContent?.trim() ?? '',
         bufferLabel:        document.querySelector('#measurementsDetails #buffer .description')?.textContent?.trim() ?? '',
@@ -327,6 +335,7 @@ try {
     }));
     assert.equal(enCheck.lang, 'en');
     assert.match(enCheck.title, /Transparency software/i);
+    assert.match(enCheck.guiHashLabel, /^SHA-512 hash of Chargy GUI v\d+\.\d+\.\d+:$/);
     assert.match(enCheck.coreHashLabel, /^SHA-512 hash of Chargy Core v\d+\.\d+\.\d+:$/);
     assert.equal(enCheck.updateMessage, 'An update for this software is available...');
     assert.equal(enCheck.bufferLabel, 'Buffer');

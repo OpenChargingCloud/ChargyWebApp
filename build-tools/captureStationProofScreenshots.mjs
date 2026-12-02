@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { parseJSON, prettyJSON, TrustAnchor, KeyStatement } from '@open-charging-cloud/wwcp-poi';
+import { fitsViewport } from './browserLayout.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const { values } = parseArgs({ options: {
@@ -167,7 +168,7 @@ try {
     await meterDetails.locator(':scope > summary').click();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('#settingsScreen').evaluate(element => { element.scrollTop = 0; });
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.ok(await fitsViewport(page));
     await page.screenshot({ path: path.join(output, imageNames[2]), animations: 'disabled', scale: 'css' });
     await page.setViewportSize(viewport);
 

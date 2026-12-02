@@ -83,13 +83,19 @@ const scriptSrc = mode === 'production'
   ? "'self'"
   : "'self' 'unsafe-eval'";
 
+const extractSHA512Hex = integrity =>
+  typeof integrity === 'string' && integrity.startsWith('sha512-')
+    ? Buffer.from(integrity.substring('sha512-'.length), 'base64').toString('hex')
+    : '';
+
+const chargyGuiPackageName   = '@open-charging-cloud/chargy-gui';
+const chargyGuiPackage       = packageLock.packages?.[`node_modules/${chargyGuiPackageName}`];
+const chargyGuiSHA512        = extractSHA512Hex(chargyGuiPackage?.integrity);
+
 const chargyCorePackageName  = '@open-charging-cloud/chargy-core';
 const chargyCorePackage      = packageLock.packages?.[`node_modules/${chargyCorePackageName}`]
-                            ?? packageLock.packages?.[`node_modules/@open-charging-cloud/chargy-gui/node_modules/${chargyCorePackageName}`];
-const chargyCoreIntegrity    = chargyCorePackage?.integrity ?? '';
-const chargyCoreSHA512       = chargyCoreIntegrity.startsWith('sha512-')
-  ? Buffer.from(chargyCoreIntegrity.substring('sha512-'.length), 'base64').toString('hex')
-  : '';
+                            ?? packageLock.packages?.[`node_modules/${chargyGuiPackageName}/node_modules/${chargyCorePackageName}`];
+const chargyCoreSHA512       = extractSHA512Hex(chargyCorePackage?.integrity);
 
 const pickVersionMap = (source, names) =>
   Object.fromEntries(
@@ -256,6 +262,7 @@ module.exports = {
   },
   plugins: [
     new webpack.DefinePlugin({
+      __CHARGY_GUI_SHA512__:                       JSON.stringify(chargyGuiSHA512),
       __CHARGY_CORE_SHA512__:                      JSON.stringify(chargyCoreSHA512),
       __CHARGY_PACKAGE_METADATA__:                 JSON.stringify(aboutPackageMetadata),
       __CHARGY_ALLOW_INSECURE_TRANSPORTS__:        JSON.stringify(allowInsecureTransports),
