@@ -129,7 +129,7 @@
     "vm-browserify": "^1.1.2"
   },
   "overrides": {
-    "minimatch": "^11.0.4",
+    "minimatch": "^11.0.10",
     "rimraf": {
       "glob": "^14.0.3"
     },
