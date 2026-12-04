@@ -119,11 +119,11 @@ npm start
 
 Your prefered web browser should automagically open http://localhost:1608
 
-For Linux production deployments, build the static web application and serve the generated `build/` directory with a web server such as nginx. See [Chargy WebApp on Linux](documentation/LinuxService.md).
+For Linux production deployments, build the static web application and serve the generated `build/` directory with a web server such as Apache or nginx. See [Chargy WebApp on Linux](documentation/LinuxService.md).
 
 
 
-## Sample transparency records
+## Sample Transparency Records
 
 The `documentation/` folder carries example records for most of the formats above. They are meant to be **tried by hand**: load them from the start screen, drag them onto the window, or paste their content.
 
@@ -147,9 +147,9 @@ Version 1.2.x of the Chargy Transparency Software (Desktop) was reviewed and cer
 
 Version 1.0.x of the Chargy Transparency Software (Desktop) was reviewed and certified by [Physikalisch-Technische Bundesanstalt (PTB)](https://www.ptb.de). If you are a charge point vendor and want to use this software to verify the compliance with the German Eichrecht you can talk to our partner [chargeIT mobility](https://www.chargeit-mobility.com) and obtain the required legal documents.
 
-If you need help with the Chargy Transparency Software or want to include your smarty energy meter or transparency data format, talk to [us](https://open.charging.cloud).
+This software is also available as [Desktop App](https://github.com/OpenChargingCloud/ChargyDesktopApp), [Mobile App](https://github.com/OpenChargingCloud/ChargyDesktopApp) and [.NET library](https://github.com/OpenChargingCloud/ChargyCore.NET).
 
-This software is also available as [Desktop App](https://github.com/OpenChargingCloud/ChargyDesktopApp), [Mobile App](https://github.com/OpenChargingCloud/ChargyDesktopApp) and [.NET library](https://github.com/OpenChargingCloud/ChargyCore.NET)
+ All Chargy variants are tested extensively within the [Chargy Conformance Tests](https://github.com/OpenChargingCloud/ChargyConformanceTests) suite.
 
 
 
@@ -157,7 +157,7 @@ This software is also available as [Desktop App](https://github.com/OpenCharging
 
 This project predates the widespread adoption of generative artificial intelligence in software development. Today, however, multiple AI agents actively support its development and maintenance, including code reviews, test development, security analysis, refactoring and technical documentation.
 
-AI agents are used as collaborative engineering tools, not as a substitute for human expertise, architectural decisions or technical accountability. The project maintainers remain responsible for the quality, security, maintainability and licensing compliance of all contributions, regardless of whether they originate from humans or AI-assisted development processes.
+AI agents are used as *collaborative engineering tools*, not as a substitute for human expertise, architectural decisions or technical accountability. The project maintainers remain responsible for the quality, security, maintainability and licensing compliance of all contributions, regardless of whether they originate from humans or AI-assisted development processes.
 
 
 ## Credits
