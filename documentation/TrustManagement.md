@@ -272,3 +272,39 @@ allein aus dem Dateiinhalt. Mitgelieferte Dokumente tragen `origin: "embedded"`;
 die angegebene Quelle wird ausdrücklich als deklarierte Quelle gekennzeichnet.
 
 [Completed-session example and illustrated workflow](WWCP-POI-Session-Integration.md).
+
+
+
+
+## Bundled trusted public keys
+
+The build embeds the JSONL trust list at
+[`src/trust/trusted-public-keys.jsonl`](src/trust/trusted-public-keys.jsonl)
+directly in the app. It starts empty. See
+[`src/trust/README.md`](src/trust/README.md) for the entry format, validation,
+build integration and the path towards certificates and user-managed trust.
+Local anchor imports and per-installation key removal are available under
+**Settings → Trust Management**; see
+[`documentation/TrustManagement.md`](documentation/TrustManagement.md).
+Its **Roaming networks** section groups imported anchors by network and shows
+their details, current local key trust and deletion controls.
+Camera, clipboard and file imports share TrustAnchor detection. The first preview
+shows only anchor content and key hashes; Import then downloads and verifies the
+RNO's KeyStatement before displaying validation results. Imported anchors
+offer optional, explicit trust decisions for individual key pins, scoped to the
+selected anchor configuration. See the public
+[TrustAnchor test fixtures](tests/fixtures/TrustAnchors/README.md) for sample inputs.
+See the English [WWCP POI Trust Architecture](documentation/WWCP-POI-Trust-Architecture.md)
+for the data relationships, verification chain, remaining integration work and
+logical risks.
+
+The [P-256/OCMF meter-key handoff](documentation/WWCP-POI-Meter-Key-Handoff.md)
+now verifies original readings with the key associated in the checked EVSE
+proof, with explicit source-key conflicts and historical limits. It includes a
+[Drag & Drop session and counterexamples](tests/fixtures/POISession/README.md).
+The [historical-session guide](documentation/WWCP-POI-Historical-Sessions.md)
+covers expired historical documents, per-reading key assignment, checkpoint
+inclusion and the separate session-evidence archive, with a genuine old fixture.
+
+
+
