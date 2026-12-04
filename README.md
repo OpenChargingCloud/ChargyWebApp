@@ -147,7 +147,9 @@ Version 1.2.x of the Chargy Transparency Software (Desktop) was reviewed and cer
 
 Version 1.0.x of the Chargy Transparency Software (Desktop) was reviewed and certified by [Physikalisch-Technische Bundesanstalt (PTB)](https://www.ptb.de). If you are a charge point vendor and want to use this software to verify the compliance with the German Eichrecht you can talk to our partner [chargeIT mobility](https://www.chargeit-mobility.com) and obtain the required legal documents.
 
-This software is also available as [Desktop App](https://github.com/OpenChargingCloud/ChargyDesktopApp), [Mobile App](https://github.com/OpenChargingCloud/ChargyDesktopApp) and [.NET library](https://github.com/OpenChargingCloud/ChargyCore.NET).
+This software is is also available as a [Desktop-](https://github.com/OpenChargingCloud/ChargyDesktopApp) and [Mobile App](https://github.com/OpenChargingCloud/ChargyDesktopApp). All editions are built upon the shared [Chargy Core](https://github.com/OpenChargingCloud/ChargyCore.TS) and [Chargy GUI](https://github.com/OpenChargingCloud/ChargyCore.TS) libraries to ensure consistent verification logic and a uniform user experience across platforms and simplify [regulatory audits](https://github.com/OpenChargingCloud/ChargyCore.TS/blob/master/documentation/AUDIT.md).
+
+For integration into third-party applications and backend systems a [.NET Core port](https://github.com/OpenChargingCloud/ChargyCore.NET) can be used as a software library.
 
  All Chargy variants are tested extensively within the [Chargy Conformance Tests](https://github.com/OpenChargingCloud/ChargyConformanceTests) suite.
 
