@@ -129,6 +129,11 @@ import { renderTrustAnchorData }       from './trustAnchorDataView';
 import { replaceSessionPOIEvidence, evidenceForSession, exportSessionPOIEvidence, liveEVSEId, readSessionPOIEvidence, sessionEVSEId } from './sessionPOIData';
 import type { SessionPOIEvidence } from './sessionPOIData';
 import { SessionPOIPanel } from './sessionPOIPanel';
+import {
+    EVSessionPanel,
+    renderEVSessionSummaryBadge,
+    verifySessionEVData
+} from './evSessionPanel';
 import { POITrustService, POIHistoryError } from './poiTrustContext';
 import { parseJSON, isObject, TrustAnchor, parseSessionPriceEvidence, parseHistoricalMeterEvidence, HISTORICAL_METER_EVIDENCE_CONTEXT } from '@open-charging-cloud/chargy-gui/wwcp-poi';
 import type {JSONValue} from '@open-charging-cloud/chargy-gui/wwcp-poi';
@@ -634,6 +639,7 @@ export class ChargyApp {
     private readonly livePOIStates=new WeakMap<object,LivePOIState>();
     private readonly liveOriginalInputs=new WeakMap<object,string>();
     private sessionPOIPanel: SessionPOIPanel | null = null;
+    private evSessionPanel:  EVSessionPanel | null = null;
     private inputDetectionGeneration = 0;
     private qrCodeScannerEmbeddedStatement: StoredTrustAnchorData | null = null;
     private qrCodeScannerHistoricalReference = false;
@@ -5763,6 +5769,30 @@ export class ChargyApp {
                     console.log("Could not show energy infos of charging session '" + chargingSession["@id"] + "':" + String(exception));
                 }
 
+                //#region Show EV verification summary badge (CTR-EV)
+
+                try
+                {
+                    const evResult = chargingSession.evVerificationResult ??
+                                     verifySessionEVData(chargingSession, CTR);
+                    if (evResult !== undefined)
+                    {
+                        const evBadgeContainer = createDiv(chargingSessionDiv, "evSummaryRow");
+                        evBadgeContainer.appendChild(
+                            renderEVSessionSummaryBadge(evResult, document, {
+                                localize: (key: string): string => this.chargy.GetLocalizedMessage(key),
+                                language: this.UILanguage
+                            })
+                        );
+                    }
+                }
+                catch (exception)
+                {
+                    console.log("Could not show EV verification summary for session '" + chargingSession["@id"] + "':" + String(exception));
+                }
+
+                //#endregion
+
                 //#endregion
 
                 //#region Show parking infos
@@ -7176,6 +7206,31 @@ export class ChargyApp {
         details.appendChild(document.createElement('pre')).textContent = error instanceof Error ? error.message : String(error);
     }
 
+    private mountEVSessionPanel(
+        parent:          HTMLElement,
+        chargingSession: chargeTransparencyRecord.IChargingSession
+    ): void {
+        this.evSessionPanel?.clear();
+        this.evSessionPanel = null;
+
+        const enclosing = chargingSession.ctr ?? this.currentChargeTransparencyRecord;
+        const evResult  = chargingSession.evVerificationResult ??
+                          (enclosing !== null
+                               ? verifySessionEVData(chargingSession, enclosing)
+                               : undefined);
+
+        if (evResult === undefined)
+            return;
+
+        const root  = parent.appendChild(document.createElement("section"));
+        const panel = new EVSessionPanel(root, {
+            localize: (key: string): string => this.chargy.GetLocalizedMessage(key),
+            language: this.UILanguage
+        });
+        panel.render(chargingSession, evResult);
+        this.evSessionPanel = panel;
+    }
+
     //#region showChargingSessionDetails    (chargingSession)
 
     private showChargingSessionDetails(chargingSession: chargeTransparencyRecord.IChargingSession) : void
@@ -7186,6 +7241,7 @@ export class ChargyApp {
 
             this.clearChargingSessionCharts();
             this.sessionPOIPanel?.dispose(); this.sessionPOIPanel = null;
+            this.evSessionPanel?.clear();    this.evSessionPanel  = null;
             this.detailedInfosDiv.replaceChildren();
             try {
                 const owner = this.currentChargeTransparencyLiveLink ?? this.currentChargeTransparencyRecord;
@@ -7194,6 +7250,13 @@ export class ChargyApp {
                         this.currentChargeTransparencyLiveLink === null ? this.currentChargeTransparencyRecord?.chargingSessions?.length ?? 0 : 1, chargingSession);
             }
             catch (error) { this.showSessionPOIError(this.detailedInfosDiv, error); }
+
+            try {
+                this.mountEVSessionPanel(this.detailedInfosDiv, chargingSession);
+            }
+            catch (error) {
+                console.log("Could not render EV session panel: " + String(error));
+            }
 
             if (chargingSession.measurements)
             {

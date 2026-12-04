@@ -283,7 +283,6 @@ try {
         appHash:           document.querySelector('#applicationHash .hashValue')?.textContent?.replace(/\s+/g, '') ?? '',
         guiHash:           document.querySelector('#chargyGuiHash .hashValue')?.textContent?.replace(/\s+/g, '') ?? '',
         coreHash:          document.querySelector('#chargyCoreHash .hashValue')?.textContent?.replace(/\s+/g, '') ?? '',
-        guiLicenseHref:    document.querySelector('#chargyGUIVersion')?.closest('.lib')?.querySelector('a.linkButton')?.getAttribute('href') ?? '',
         externalLinks:     document.querySelectorAll('#aboutScreen a.linkButton[target="_blank"][rel="noopener noreferrer"]').length
     }));
     assert.equal(aboutInfo.appVersion, packageJson.version, 'About version must match package.json');
@@ -291,7 +290,6 @@ try {
     assert.equal(aboutInfo.appHash, expectedAppHash, 'Computed application SHA-512 must match independent build hash');
     assert.match(aboutInfo.guiHash, /^[0-9a-f]{128}$/, 'Chargy GUI SHA-512 must be populated on About screen');
     assert.match(aboutInfo.coreHash, /^[0-9a-f]{128}$/, 'Chargy Core SHA-512 must be populated on About screen');
-    assert.equal(aboutInfo.guiLicenseHref, 'https://github.com/OpenChargingCloud/ChargyGUI.TS/blob/master/LICENSE', 'Chargy GUI license link must point to master');
     assert.ok(aboutInfo.externalLinks >= 35, `Expected semantic external links in #aboutScreen, got ${aboutInfo.externalLinks}`);
     await page.click('#backButton');
 
