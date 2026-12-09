@@ -3911,7 +3911,7 @@ export class ChargyApp {
                     elapsed > 0
                         ? this.chargy.GetLocalizedMessage("chargingDurationLabel") + " " + this.formatChargingDuration(elapsed)
                         : "",
-                    chargyLib.measurementName2human(measurement.name) + " " +
+                    this.localizedMeasurementName(measurement.name) + " " +
                         parseFloat(energy.toFixed(10)).toString() + " kWh"
                 ].filter(line => line !== "").join("\n")
             );
@@ -5469,7 +5469,12 @@ export class ChargyApp {
                                             urlInfo.weight   != null ? this.chargy.GetLocalizedMessage("weightLabel")   + " " + urlInfo.weight.  toString() : ""
                                         ].filter(value => value !== "").join(", ");
 
-                transportDiv.appendChild(this.createLiveLinkAnchor(url, labelInfo !== "" ? url + " (" + labelInfo + ")" : url));
+                // One element per endpoint: createSafeExternalLink() returns a
+                // bare text node for non-http(s) schemes such as ws/wss, and
+                // adjacent text nodes would otherwise merge into one line.
+                const urlDiv = transportDiv.appendChild(document.createElement('div'));
+                urlDiv.className = "url";
+                urlDiv.appendChild(this.createLiveLinkAnchor(url, labelInfo !== "" ? url + " (" + labelInfo + ")" : url));
             }
         }
 
@@ -5733,7 +5738,7 @@ export class ChargyApp {
 
                                 productDiv.appendChild(document.createElement('br'));
                                 productDiv.appendChild(document.createTextNode(
-                                    chargyLib.measurementName2human(measurement.name) + " " + amount.toString() + " kWh"
+                                    this.localizedMeasurementName(measurement.name) + " " + amount.toString() + " kWh"
                                 ));
 
 
@@ -6525,6 +6530,19 @@ export class ChargyApp {
     private formatChargingDuration(milliseconds: number): string
     {
         return formatDuration(milliseconds, this.UILanguage, "long");
+    }
+
+    /**
+     * Human-readable measurement name in the UI language. Core's
+     * measurementName2human() only knows the German name for ENERGY_TOTAL,
+     * which also reaches some records (e.g. ChargePoint) as that literal.
+     */
+    private localizedMeasurementName(name: string): string
+    {
+        const human = chargyLib.measurementName2human(name);
+        return name === "ENERGY_TOTAL" || human === "Bezogene Energiemenge"
+                   ? this.chargy.GetLocalizedMessage("energyTotalLabel")
+                   : human;
     }
 
     private formatChargingProgressTimestamp(timestamp: number): string

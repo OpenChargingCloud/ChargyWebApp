@@ -719,6 +719,46 @@
         "de": "Mindestens eine Messwertsignatur ist mit dem nachgewiesenen Schlüssel ungültig.",
         "en": "At least one measurement signature is invalid with the proven key."
     },
+    "poiMeterSource": {
+        "de": "Schlüssel gehört zu",
+        "en": "Key belongs to"
+    },
+    "poiMeterSourceEVSEMeter": {
+        "de": "Messgerät des Ladepunkts",
+        "en": "Charging point meter"
+    },
+    "poiMeterSourceStationMeter": {
+        "de": "Messgerät der Ladestation",
+        "en": "Charging station meter"
+    },
+    "poiMeterSourceChargingStation": {
+        "de": "Ladestation",
+        "en": "Charging station"
+    },
+    "poiMeterCertificateTrust": {
+        "de": "X.509-Zertifikatskette",
+        "en": "X.509 certificate chain"
+    },
+    "poiMeterCertificateTrustNone": {
+        "de": "keine angegeben",
+        "en": "none supplied"
+    },
+    "poiMeterCertificateTrustChainVerified": {
+        "de": "Kette geprüft",
+        "en": "chain verified"
+    },
+    "poiMeterCertificateTrustCAAnchored": {
+        "de": "Kette bis zu einer vertrauenswürdigen Zertifizierungsstelle geprüft",
+        "en": "chain verified up to a trusted certificate authority"
+    },
+    "poiMeterCertificateChain": {
+        "de": "Zertifikate in der Kette",
+        "en": "Certificates in the chain"
+    },
+    "poiMeterCertificateValidity": {
+        "de": "Zertifikat gültig",
+        "en": "Certificate valid"
+    },
     "poiMeterUnsupported": {
         "de": "Diese Schlüssel- oder Messwertdarstellung wird für die Zuordnungsprüfung noch nicht unterstützt.",
         "en": "This key or measurement representation is not yet supported for association verification."
@@ -1930,6 +1970,10 @@
     "chargingDurationLabel": {
         "de": "Ladedauer",
         "en": "Charging duration"
+    },
+    "energyTotalLabel": {
+        "de": "Bezogene Energiemenge",
+        "en": "Energy consumed"
     },
     "parkingDurationLabel": {
         "de": "Parkdauer",

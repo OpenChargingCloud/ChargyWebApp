@@ -115,6 +115,13 @@ try {
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await page.locator('webpack-dev-server-client-overlay').count(), 0);
     assert.equal(JSON.parse(fixtures.initial).signedMeterValues, undefined);
+    // Every live transport endpoint is its own line, also wss: ones, which stay plain text.
+    const endpointCount = JSON.parse(fixtures.initial).liveTransports
+        .reduce((sum, transport) => sum + (transport.urls?.length ?? 0), 0);
+    assert.equal(await page.locator('.liveLinkTransport > .url').count(), endpointCount);
+    assert.equal(await page.locator('.liveLinkTransport > .url a[href^="ws"]').count(), 0);
+    // Without supplied POI evidence the station and tariff panel is not mounted.
+    assert.equal(await page.locator('.sessionPOI').count(), 0);
     await page.screenshot({ path: path.join(output, imageNames[1]), animations: 'disabled', scale: 'css' });
     releaseReading();
     const reading = page.locator('.measurementValueRows > .measurementValue');
@@ -122,6 +129,8 @@ try {
     assert.equal(await reading.count(), 1);
     assert.equal(await reading.locator('.fa-check-circle').count(), 1);
     assert.equal(liveRequests, 1);
+    // The energy total is labelled in the UI language, not core's German default.
+    assert.match(await page.locator('.productInfos').first().innerText(), /Energy consumed 0 kWh/);
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: path.join(output, imageNames[2]), animations: 'disabled', scale: 'css' });
     assert.deepEqual(failures, []);

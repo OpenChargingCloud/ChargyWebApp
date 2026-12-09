@@ -731,12 +731,15 @@ not that any particular live session has already been associated with it.
 ![Actual signed live link before the first meter reading](screenshots/poi-live-use-case/02-live-waiting.png)
 
 The existing UI can already display and check a signed live envelope with no
-readings. Its “Valid live link” badge concerns the existing signature path;
-the separate station panel correctly reports that no station proof has been
-checked. Its details offer a local-policy-based lookup. These captures show the
-existing live fixture without its own supplied POI evidence; no automatic
-meter-key association or witness validation is asserted. Map tiles are suppressed
-for reproducible captures. No POI outcome has been injected.
+readings. Its “Valid live link” badge concerns the existing signature path.
+These captures show the existing live fixture without its own supplied POI
+evidence, so the app shows no station and tariff panel at all: that panel is
+only mounted for input that carries POI evidence. No station proof, automatic
+meter-key association or witness validation is asserted; a station can still be
+checked separately on the **Check charging station** page (see D). Each live
+transport endpoint is listed on its own line; `wss:` endpoints are shown as text,
+since only `http(s):` URLs become links. Map tiles are suppressed for
+reproducible captures. No POI outcome has been injected.
 
 ### C. First genuine signed reading received
 
@@ -745,8 +748,10 @@ for reproducible captures. No POI outcome has been injected.
 The app applies the genuine first update, verifies its envelope and displays the
 first OCMF reading's valid signature. Its key currently comes through the existing
 live-link/Core path, **not a POI-proven association**. A zero displayed difference
-with one reading is not completed-session consumption or a final bill. Some
-labels in these real English-locale captures remain untranslated in the app.
+with one reading is not completed-session consumption or a final bill. As in B,
+no station and tariff panel is shown, because the live fixture supplies no POI
+evidence. The meter details show the measurement name `ENERGY_TOTAL` exactly as
+the signed data supplies it.
 
 The first-reading crypto-detail drill-down did not open during the capture
 exploration; the current handler requires a measurement method on the parsed

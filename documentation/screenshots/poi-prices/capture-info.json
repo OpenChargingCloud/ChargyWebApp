@@ -15,7 +15,7 @@
     "height": 1900
   },
   "fixedTime": "2026-11-01T00:16:21.000Z",
-  "browser": "156.0.8078.4",
+  "browser": "159.0.8154.6",
   "screenshots": [
     "01-before-trust.png",
     "02-price-verified.png",
@@ -26,7 +26,7 @@
   ],
   "fixture": {
     "path": "tests/fixtures/POIPrices/session-with-price.chargy",
-    "sha256": "ba511f9755e311a4b1317075b22515e57182c48b76c8fc29e2961520536c7de0"
+    "sha256": "bedef1a66e1c6dcc91fcc60d8efbad98b712aab77d9503e00d3820a5c274aa4f"
   },
   "checks": [
     "real Drag & Drop and explicit two-holder trust",
