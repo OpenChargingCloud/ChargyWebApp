@@ -13,7 +13,7 @@
   },
   "scripts": {
     "clean": "rimraf ./build",
-    "sbom": "cyclonedx-npm --output-reproducible --output-format json --output-file sbom.json",
+    "sbom": "cyclonedx-npm --output-reproducible --output-format json --validate --output-file sbom.json",
     "bundle": "webpack --config webpack.config.cjs",
     "bundle:production": "npm run bundle -- --mode production",
     "build": "npm run clean && npm run sbom && npm run bundle",
@@ -85,6 +85,9 @@
     "@oozcitak/dom": "^3.0.0",
     "@types/leaflet": "^1.9.22",
     "@types/node": "^26.6.6",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "ajv-formats-draft2019": "^1.6.1",
     "copy-webpack-plugin": "^14.0.0",
     "css-loader": "^7.1.5",
     "eslint": "^10.14.0",
