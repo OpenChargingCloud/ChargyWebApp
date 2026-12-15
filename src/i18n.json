@@ -367,6 +367,10 @@
         "de": "Preisfolge oder Zuordnung zum Ladevorgang ungültig",
         "en": "Price chain or session assignment invalid"
     },
+    "poiPriceAgreementInvalid": {
+        "de": "Preisvereinbarung ungültig, z. B. Angebot zum Ladebeginn nicht mehr gültig",
+        "en": "Price agreement invalid, e.g. the offer was no longer valid at charging start"
+    },
     "poiPriceAmbiguous": {
         "de": "Mehrere Tarifangebote; eindeutige signierte Auswahl fehlt",
         "en": "Competing tariff offers; an explicit signed selection is missing"

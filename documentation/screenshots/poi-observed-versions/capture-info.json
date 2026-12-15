@@ -1,7 +1,7 @@
 {
   "command": "npm run docs:screenshots:poi-observations",
-  "browser": "159.0.8154.6",
-  "origin": "http://127.0.0.1:52660",
+  "browser": "160.0.8195.19",
+  "origin": "http://127.0.0.1:58960",
   "viewport": {
     "width": 1440,
     "height": 1050

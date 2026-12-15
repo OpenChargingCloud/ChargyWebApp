@@ -115,6 +115,10 @@ try {
     }
     async function settled(state) {
         await page.locator('.sessionPriceResult[data-state='+state+']').waitFor();
+        // The panel may render once more right after (e.g. reopening an archive after a reload):
+        // wait until exactly one result in this state remains instead of sampling the count once.
+        await page.waitForFunction(expected=>{const results=document.querySelectorAll('.sessionPriceResult');
+            return results.length===1&&results[0].getAttribute('data-state')===expected;},state,{timeout:15000});
         assert.equal(await price.count(),1);
     }
     async function archives(){
@@ -146,7 +150,7 @@ try {
     for(const [name,state,applicability,publication] of [
         ['decimal-price','valid','bound','valid'],['empty-prices','warning','missing','missing'],
         ['missing-agreement','warning','unbound','valid'],['invalid-signature','invalid','invalid','missing'],
-        ['wrong-evse','invalid','invalid','missing'],['expired-price','warning','missing','missing'],
+        ['wrong-evse','invalid','invalid','missing'],['expired-price','invalid','missing','missing'],
         ['foreign-tariff','invalid','invalid','missing'],['unauthorized-key','invalid','invalid','missing'],
         ['wrong-session','invalid','invalid','missing'],['contract-mode','warning','unsupported','valid'],
         ['variable-binding','warning','unsupported','valid'],['split-price-chain','invalid','invalid','missing'],
@@ -159,6 +163,8 @@ try {
         assert.equal(await price.getAttribute('data-applicability'),applicability,name);
         assert.equal(await price.getAttribute('data-publication'),publication,name);
         if(name==='decimal-price')assert.match(await price.textContent(),/0\.3500 EUR\/kWh/);
+        // An expired offer is an invalid agreement (WWCP/POI 0.8); the panel must say so, not only show "invalid".
+        if(name==='expired-price')assert.match(await price.textContent(),/❌ Price agreement invalid/);
         if(name==='signed-rate-conflict')await capturePrice(4);
         if(name==='missing-publication')await capturePrice(5);
     }

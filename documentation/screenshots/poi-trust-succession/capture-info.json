@@ -1,6 +1,6 @@
 {
   "command": "npm run docs:screenshots:poi-succession",
-  "browser": "159.0.8154.6",
+  "browser": "160.0.8195.19",
   "viewport": {
     "width": 1440,
     "height": 1050
