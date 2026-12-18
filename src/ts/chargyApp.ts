@@ -168,6 +168,14 @@ import {
     formatDuration,
     formatTimeOfDay
 }                                      from './i18nFormat';
+import {
+    selectVerificationReport,
+    type VerificationReportKind
+}                                      from './verificationReportFiles';
+import {
+    openVerificationReport,
+    renderVerificationReport
+}                                      from './verificationReportPanel';
 // import {
 //     normalizePublicKeys,
 //     tryParseStandalonePublicKeys
@@ -714,6 +722,7 @@ export class ChargyApp {
     private readonly openSourceLibsDiv:                  HTMLDivElement;
     private readonly chargingSessionScreenDiv:           HTMLDivElement;
     private readonly invalidDataSetsScreenDiv:           HTMLDivElement;
+    private readonly verificationReportScreenDiv:        HTMLDivElement;
     private readonly inputButtonsDiv:                    HTMLDivElement;
     private readonly backButton:                         HTMLButtonElement;
     private readonly exportButtonDiv:                    HTMLDivElement;
@@ -863,6 +872,7 @@ export class ChargyApp {
         this.updateAvailableScreen                    = document.getElementById('updateAvailableScreen')                    as HTMLDivElement;
         this.chargingSessionScreenDiv                 = document.getElementById('chargingSessionScreen')                    as HTMLDivElement;
         this.invalidDataSetsScreenDiv                 = document.getElementById('invalidDataSetsScreen')                    as HTMLDivElement;
+        this.verificationReportScreenDiv              = document.getElementById('verificationReportScreen')                 as HTMLDivElement;
         this.detailedInfosDiv                         = document.getElementById('detailedInfos')                            as HTMLDivElement;
         this.inputDiv                                 = document.getElementById('input')                                    as HTMLDivElement;
         this.inputInfosDiv                            = document.getElementById('inputInfos')                               as HTMLDivElement;
@@ -1206,6 +1216,8 @@ export class ChargyApp {
             this.imprintScreenDiv.style.display          = "none";
             this.chargingSessionScreenDiv.style.display  = "none";
             this.invalidDataSetsScreenDiv.style.display  = "none";
+            this.verificationReportScreenDiv.style.display = "none";
+            this.verificationReportScreenDiv.replaceChildren();
             this.inputButtonsDiv.style.display           = "block";
             this.exportButtonDiv.style.display           = "none";
         }
@@ -1226,6 +1238,8 @@ export class ChargyApp {
             this.imprintScreenDiv.style.display          = "none";
             this.chargingSessionScreenDiv.style.display  = "none";
             this.invalidDataSetsScreenDiv.style.display  = "none";
+            this.verificationReportScreenDiv.style.display = "none";
+            this.verificationReportScreenDiv.replaceChildren();
             this.inputButtonsDiv.style.display           = "block";
             this.exportButtonDiv.style.display           = "none";
 
@@ -1288,6 +1302,8 @@ export class ChargyApp {
             this.imprintScreenDiv.style.display          = "none";
             this.chargingSessionScreenDiv.style.display  = "none";
             this.invalidDataSetsScreenDiv.style.display  = "none";
+            this.verificationReportScreenDiv.style.display = "none";
+            this.verificationReportScreenDiv.replaceChildren();
             this.inputButtonsDiv.style.display           = "block";
             this.exportButtonDiv.style.display           = "none";
 
@@ -1406,6 +1422,8 @@ export class ChargyApp {
             this.imprintScreenDiv.style.display          = "none";
             this.chargingSessionScreenDiv.style.display  = "none";
             this.invalidDataSetsScreenDiv.style.display  = "none";
+            this.verificationReportScreenDiv.style.display = "none";
+            this.verificationReportScreenDiv.replaceChildren();
             this.inputButtonsDiv.style.display           = "none";
             this.exportButtonDiv.style.display           = "none";
             this.fileInput.value                         = "";
@@ -2391,6 +2409,8 @@ export class ChargyApp {
             this.imprintScreenDiv.style.display          = "block";
             this.chargingSessionScreenDiv.style.display  = "none";
             this.invalidDataSetsScreenDiv.style.display  = "none";
+            this.verificationReportScreenDiv.style.display = "none";
+            this.verificationReportScreenDiv.replaceChildren();
             this.inputButtonsDiv.style.display           = "block";
             this.exportButtonDiv.style.display           = "none";
         }
@@ -2508,6 +2528,8 @@ export class ChargyApp {
         this.chargingSessionScreenDiv.replaceChildren();
         this.invalidDataSetsScreenDiv.style.display  = "none";
         this.invalidDataSetsScreenDiv.innerText      = "";
+        this.verificationReportScreenDiv.style.display = "none";
+        this.verificationReportScreenDiv.replaceChildren();
         this.inputButtonsDiv.style.display           = "none";
         this.exportButtonDiv.style.display           = "none";
         this.errorTextDiv.style.display              = 'inline-block';
@@ -3194,8 +3216,102 @@ export class ChargyApp {
 
         }
 
-        if (loadedFiles.length > 0)
-            await this.detectAndConvertContentFormat(loadedFiles);
+        if (loadedFiles.length === 0)
+            return;
+
+        //#region A verification report is read and shown, never merged with other input
+
+        const report = selectVerificationReport(loadedFiles);
+
+        if (report.outcome === "ambiguous") {
+            this.doGlobalError({
+                status:    chargyInterfaces.SessionVerificationResult.InvalidSessionFormat,
+                message:   this.chargy.GetMultilanguageText("verificationReportAlone"),
+                certainty: 0
+            });
+            return;
+        }
+
+        if (report.outcome === "report") {
+            this.showVerificationReport(report.file, report.kind);
+            return;
+        }
+
+        //#endregion
+
+        await this.detectAndConvertContentFormat(loadedFiles);
+
+    }
+
+    //#endregion
+
+    //#region showVerificationReport(FileInfo, Kind)
+
+    /**
+     * Opens a verification report and shows what it states. Read only: this path signs nothing,
+     * sends nothing to a verification service and checks no time evidence, so every signature in
+     * the report is listed as unchecked. Those steps need a pinned service key and a time service
+     * configuration, which this application does not carry yet.
+     */
+    private showVerificationReport(file: chargyInterfaces.IFileInfo,
+                                   kind: VerificationReportKind): void
+    {
+
+        ++this.inputDetectionGeneration;
+        this.clearRenderedChargeData(true);
+
+        this.currentGlobalError                      = null;
+        this.currentChargeTransparencyRecord         = null;
+        this.currentChargeTransparencyLiveLink       = null;
+        this.currentLiveLinkMeterValues              = null;
+        this.currentPublicKeyLookup                  = null;
+        this.currentSimpleURL                        = null;
+
+        this.updateAvailableScreen.style.display     = "none";
+        this.inputDiv.style.flexDirection            = "";
+        this.inputInfosDiv.style.display             = "none";
+        this.aboutScreenDiv.style.display            = "none";
+        this.settingsScreenDiv.style.display         = "none";
+        this.imprintScreenDiv.style.display          = "none";
+        this.chargingSessionScreenDiv.style.display  = "none";
+        this.chargingSessionScreenDiv.replaceChildren();
+        this.invalidDataSetsScreenDiv.style.display  = "none";
+        this.invalidDataSetsScreenDiv.innerText      = "";
+        this.inputButtonsDiv.style.display           = "block";
+        this.exportButtonDiv.style.display           = "none";
+        this.errorTextDiv.style.display              = "none";
+
+        this.verificationReportScreenDiv.replaceChildren();
+
+        try {
+
+            if (file.data === undefined)
+                throw new Error("The report could not be read");
+
+            const review = openVerificationReport(new Uint8Array(file.data));
+
+            this.verificationReportScreenDiv.appendChild(
+                renderVerificationReport(review, document, {
+                    language: this.UILanguage,
+                    kind:     kind
+                })
+            );
+
+            this.verificationReportScreenDiv.style.display = "block";
+
+        }
+        catch (exception) {
+
+            this.verificationReportScreenDiv.style.display = "none";
+
+            this.doGlobalError({
+                status:    chargyInterfaces.SessionVerificationResult.InvalidSessionFormat,
+                message:   this.chargy.GetMultilanguageText("verificationReportUnreadable"),
+                certainty: 0,
+                exception: exception
+            });
+
+        }
 
     }
 
@@ -3607,6 +3723,8 @@ export class ChargyApp {
         this.chargingSessionScreenDiv.innerText     = "";
         this.invalidDataSetsScreenDiv.style.display = "none";
         this.invalidDataSetsScreenDiv.innerText     = "";
+        this.verificationReportScreenDiv.style.display = "none";
+        this.verificationReportScreenDiv.replaceChildren();
         this.inputButtonsDiv.style.display          = "flex";
         this.exportButtonDiv.style.display          = "none";
 
@@ -3751,6 +3869,8 @@ export class ChargyApp {
         this.chargingSessionScreenDiv.innerText     = "";
         this.invalidDataSetsScreenDiv.style.display = "none";
         this.invalidDataSetsScreenDiv.innerText     = "";
+        this.verificationReportScreenDiv.style.display = "none";
+        this.verificationReportScreenDiv.replaceChildren();
         this.inputButtonsDiv.style.display          = "flex";
         this.exportButtonDiv.style.display          = "none";
 
@@ -3832,6 +3952,8 @@ export class ChargyApp {
         this.chargingSessionScreenDiv.innerText      = "";
         this.invalidDataSetsScreenDiv.style.display  = "none";
         this.invalidDataSetsScreenDiv.innerText      = "";
+        this.verificationReportScreenDiv.style.display = "none";
+        this.verificationReportScreenDiv.replaceChildren();
         this.inputButtonsDiv.style.display           = "flex";
         this.exportButtonDiv.style.display           = "none";
 
@@ -5527,6 +5649,8 @@ export class ChargyApp {
         this.chargingSessionScreenDiv.innerText      = "";
         this.invalidDataSetsScreenDiv.style.display  = "none";
         this.invalidDataSetsScreenDiv.innerText      = "";
+        this.verificationReportScreenDiv.style.display = "none";
+        this.verificationReportScreenDiv.replaceChildren();
         this.inputButtonsDiv.style.display           = "flex";
         this.exportButtonDiv.style.display           = "flex";
 
@@ -6389,6 +6513,8 @@ export class ChargyApp {
         {
 
             this.invalidDataSetsScreenDiv.style.display  = "flex";
+            this.verificationReportScreenDiv.style.display = "none";
+            this.verificationReportScreenDiv.replaceChildren();
 
             const headlineDiv       = this.invalidDataSetsScreenDiv.appendChild(document.createElement('div'));
             headlineDiv.id          = "description";

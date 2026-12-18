@@ -2058,5 +2058,13 @@
     "privacyStatementContactIntro": {
         "de": "Unser Datenschutzbeauftragter steht Ihnen gerne für Auskünfte oder Anregungen zum Thema Datenschutz zur Verfügung:",
         "en": "Our data protection officer is happy to assist with any questions or suggestions regarding data protection:"
+    },
+    "verificationReportAlone": {
+        "de": "Ein Prüfbericht (.vep, .vepl) wird allein geöffnet. Bitte genau eine dieser Dateien laden.",
+        "en": "A verification report (.vep, .vepl) is opened on its own. Please load exactly one such file."
+    },
+    "verificationReportUnreadable": {
+        "de": "Dieser Prüfbericht konnte nicht gelesen werden. Er ist beschädigt oder stammt aus einer neueren Version.",
+        "en": "This verification report could not be read. It is damaged or comes from a newer version."
     }
 }
