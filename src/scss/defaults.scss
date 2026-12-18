@@ -380,6 +380,17 @@ body {
                                     padding-right:      3px;
                                 }
 
+                                // The words of the verification library, not ours: smaller and
+                                // quieter than the sentence above, and never mistaken for it.
+                                .errorDetail {
+                                    margin:             8px 0 0 0;
+                                    font-family:        monospace;
+                                    font-size:          72%;
+                                    text-align:         left;
+                                    word-break:         break-word;
+                                    opacity:            0.85;
+                                }
+
                             }
 
                         }

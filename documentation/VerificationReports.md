@@ -28,6 +28,12 @@ says whether the report and its policy still match - never using the pin the arc
 A report is opened on its own. Dropped together with other files it is refused rather than
 merged with them, because opening one replaces the whole screen.
 
+A report that does not open shows the application's own sentence - damaged, or from a newer
+version - and underneath it the message of the verification library, labelled as such and
+marked as untranslated. The two cases call for opposite things: a damaged file is lost, a
+file from a newer version only needs a newer application, and Core's message is the only
+place that says which of the two it is.
+
 **A development build also sends one.** Only a build that was told to carry the stand-in
 verification service shows the notice of decision D6 and can send the package; see below.
 A shipped build carries no service at all.
@@ -122,9 +128,22 @@ so its report matches byte for byte, which no independent implementation would m
 real answer `reportMatches` is false and only `findingsMatch` is true. It accepts the one
 archived policy listed in `build-tools/standInApprovedPolicies.json`, and a package whose
 policy is not listed is replayed with the service's own settings instead, which is what
-produces a signed refusal rather than a confirmation of findings it never checked. Its
-release check compares a name and a version against
-`build-tools/standInKnownReleases.json` and nothing else.
+produces a signed refusal rather than a confirmation of findings it never checked.
+
+Its release check is real as far as it goes: it looks the identity up in
+`build-tools/standInReleaseReference.json`, the document that stands in for a published
+release manifest, and compares it the way Core does - same name, version and commit, and every
+file the identity claims has to be a file of the release with the same size and digests. The
+endorsement then carries the release itself and the URI and digest of that document, so a
+reader sees which build was meant without fetching anything. Point the service at another
+document with `--releases <file>`.
+
+The one release listed is the one the ChargyCore.TS flow fixtures use, so the fixture path
+shows `knownRelease`. **A report this development build creates is `unknownRelease`**, and
+that is the truth rather than a shortcoming of the stand-in: nothing publishes the digests of
+a development build, so no reference can contain them. That is the open item below, not a
+missing feature here. Nobody fetches the reference URI either - not Core, not the GUI, and a
+page should not: whoever wants to check a `knownRelease` does it by hand or in another tool.
 
 ### Two limits this uncovered, neither of them local
 
@@ -170,3 +189,13 @@ the per-file digests derive exactly the combined hash the version check compares
 report and the version check can never name two different builds.
 `tests/fixtures/VerificationReportFlow/README.md` names the source of the fixtures; what the
 read-path tests assert comes from their `expected.json`.
+
+**The fixtures and the installed Core have to be one pair.** `tests/verificationReportFixtures.test.ts`
+compares `SOURCE.json` - the source commit, the digest of every copied file and a digest over
+every file of the installed `dist` - with what is actually installed, and opens every fixture
+to check that each still does what `expected.json` says. The version number alone would not
+do: two Core builds carried the number 0.24.0 and disagreed about the format of
+`applicationCheck`, so every copied chain stopped opening in the running application while the
+test suite stayed green, because the copy and the installed build were both from the older
+state and agreed with each other. When that test fails, copy the fixtures again from
+ChargyCore.TS and regenerate `SOURCE.json`; do not edit either by hand.

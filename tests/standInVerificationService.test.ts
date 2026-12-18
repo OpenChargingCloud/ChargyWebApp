@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { longTermKeyId } from "@open-charging-cloud/chargy-gui";
-import { endorseSubmission, standInPublicKeys } from "../build-tools/standInVerificationService.mjs";
+import { longTermKeyId, verifyEvidenceEndorsements } from "@open-charging-cloud/chargy-gui";
+import {
+    endorseSubmission, readReleaseReference, standInPublicKeys
+} from "../build-tools/standInVerificationService.mjs";
 import {
     readStandInAnswer,
     standInServiceConfig,
@@ -77,6 +79,42 @@ describe("standInVerificationService", () => {
      * archive, so a second opinion on an already answered package cannot be had at all. The
      * stand-in says so rather than failing somewhere deeper; see documentation/VerificationReports.md.
      */
+    test("names the release it found and the document it consulted", async () => {
+
+        const answer = await endorseSubmission(bytesOf("step1-export.vep"));
+        const check  = verifyEvidenceEndorsements(answer.evidence, { endorsers: [] })
+                           .endorsements[0]?.claim.applicationCheck;
+
+        // The identity of that package is in the reference, so the service names the release
+        // itself - a reader sees which build was meant without fetching anything.
+        expect(check?.result).toBe("knownRelease");
+        expect(check?.release).toMatchObject({ name: "ChargyWebApp", version: "1.6.0", commit: null });
+        expect(check?.release?.artifacts.map(a => a.path)).toEqual([ "assets/index.js" ]);
+
+        // The link is where the document is published; the digest is what identifies it. The
+        // link alone proves nothing, which is why both travel in the endorsement.
+        expect(check?.reference.uri).toBe(readReleaseReference().published);
+        expect(check?.reference.digest).toMatch(/^SHA-512:[0-9a-f]{128}$/u);
+
+    });
+
+    test("says unknownRelease when its reference holds no matching build", async () => {
+
+        const reference = readReleaseReference();
+        const listed    = reference.releases[0];
+        if (!listed) throw new Error("The reference document lists no release");
+        const other     = { ...reference, releases: [ { ...listed, version: "9.9.9" } ] };
+        const answer    = await endorseSubmission(bytesOf("step1-export.vep"), { reference: other });
+        const check     = verifyEvidenceEndorsements(answer.evidence, { endorsers: [] })
+                              .endorsements[0]?.claim.applicationCheck;
+
+        // No release is named, but the reference still is: a reader can see what was searched.
+        expect(check?.result).toBe("unknownRelease");
+        expect(check?.release).toBeNull();
+        expect(check?.reference.uri).toBe(reference.published);
+
+    });
+
     test("refuses a chain that already carries a time round, in words", async () => {
         await expect(endorseSubmission(bytesOf("step2-endorsed.vepl")))
             .rejects.toThrow(/already carries a time round/u);

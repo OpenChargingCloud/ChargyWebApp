@@ -253,6 +253,18 @@ describe("verificationReportPanel", () => {
             // The answer wrapped the package, so the chain is now shown with a checked signature.
             expect(signatureRows(root).map(row => row.getAttribute("data-signature"))).toStrictEqual([ "verified" ]);
 
+            // What the service says about the identity: the release it found by name and
+            // version, the document it consulted, and that the link alone proves nothing.
+            // Asserted on the rendered text because a view built against an older chargy-gui
+            // printed "[object Object]" here and every test still passed.
+            expect(result.claim?.applicationCheck?.result).toBe("knownRelease");
+            expect(answer?.textContent).toContain("ChargyWebApp · 1.6.0");
+            expect(answer?.textContent).toContain("https://releases.example.org/chargy-webapp/1.6.0/release.json");
+            expect(answer?.textContent).toContain("Der Link allein belegt nichts");
+            expect(answer?.textContent).not.toContain("[object Object]");
+            expect(answer?.textContent).toContain("assets/index.js");
+            expect(answer?.textContent).toMatch(/SHA-256:145b87d3/u);
+
         });
 
         test("shows a signed refusal as a refusal, with what the service found instead", async () => {

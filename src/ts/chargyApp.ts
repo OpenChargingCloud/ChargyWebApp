@@ -2549,7 +2549,8 @@ export class ChargyApp {
     //#region doGlobalError(...)
 
     private doGlobalError(result:    chargyInterfaces.ISessionCryptoResult,
-                          context?:  unknown) : void
+                          context?:  unknown,
+                          detail?:   string) : void
     {
 
         this.currentGlobalError                      = result;
@@ -2576,6 +2577,15 @@ export class ChargyApp {
         this.exportButtonDiv.style.display           = "none";
         this.errorTextDiv.style.display              = 'inline-block';
         setIconContent(this.errorTextDiv, "fas fa-times-circle", text);
+
+        // A second line for the detail, where the caller has one: the generic sentence says
+        // that something is wrong, the detail says what, and the two must not be confused.
+        if (detail !== undefined && detail !== "") {
+            const detailParagraph = this.errorTextDiv.appendChild(document.createElement('p'));
+            detailParagraph.className = 'errorDetail';
+            detailParagraph.setAttribute('data-section', 'errorDetail');
+            detailParagraph.textContent = detail;
+        }
 
         console.log(text);
         console.log(context);
@@ -3320,14 +3330,37 @@ export class ChargyApp {
 
             this.hideVerificationReport();
 
+            // Why the message of the library is shown as well: "damaged" and "from a newer
+            // version" are the same sentence to a reader, and they call for opposite things -
+            // the first file is lost, the second only needs a newer application. Core says
+            // which of the two it is, and only Core knows. Its wording is technical and not
+            // translated, so it is labelled as its message rather than offered as our own.
             this.doGlobalError({
                 status:    chargyInterfaces.SessionVerificationResult.InvalidSessionFormat,
                 message:   this.chargy.GetMultilanguageText("verificationReportUnreadable"),
                 certainty: 0,
                 exception: exception
-            });
+            }, exception, this.verificationLibraryMessage(exception));
 
         }
+
+    }
+
+    /**
+     * What the verification library said, prefixed so a reader can tell whose words these are.
+     * Returns undefined when the exception carries nothing worth showing.
+     */
+    private verificationLibraryMessage(exception: unknown): string | undefined
+    {
+
+        const message = exception instanceof Error ? exception.message
+                      : typeof exception === 'string' ? exception
+                      : null;
+
+        if (message === null || message.trim() === "")
+            return undefined;
+
+        return this.chargy.GetLocalizedMessage("verificationReportLibraryMessage") + " " + message.trim();
 
     }
 

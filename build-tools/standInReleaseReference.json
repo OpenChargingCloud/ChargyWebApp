@@ -1,0 +1,34 @@
+{
+  "comment": [
+    "The reference of published releases this stand-in consults, standing in for the signed",
+    "release manifest a real service would hold. A release is matched the way Core matches",
+    "it: same name, version and commit, and every file the package's identity claims must be",
+    "one of the release's files with the same size and digests - a list of names and versions",
+    "is not enough, and never was (G25 is settled by that check).",
+    "",
+    "The one release here is the one the ChargyCore.TS flow fixtures use, so the fixture path",
+    "shows knownRelease. A report this development build creates is unknownRelease, and that",
+    "is the truth: nothing publishes the digests of a development build, so no reference can",
+    "contain them. Point the service at a real manifest with --releases <file> once there is",
+    "one; until then unknownRelease is the honest answer and the view shows it as such.",
+    "",
+    "published: where a reader would fetch this document. The endorsement records that URI",
+    "and the document's SHA-512, so a reader can fetch it and tell whether it is the same."
+  ],
+  "published": "https://releases.example.org/chargy-webapp/1.6.0/release.json",
+  "releases": [
+    {
+      "name": "ChargyWebApp",
+      "version": "1.6.0",
+      "commit": null,
+      "artifacts": [
+        {
+          "path": "assets/index.js",
+          "bytes": 18,
+          "sha256": "145b87d35bfb62443d77d7c408a6381744f6c4c808c1e6587b6ddb797314c19f",
+          "sha512": "dedd107a69df983c39926b770b08c79b7564ed620f84930f9ab2c9ec1b950bb16bd15260c71af8a23cc60d9c6d00e92e9a77cb7b44eb86e59fa89e90de19ca42"
+        }
+      ]
+    }
+  ]
+}

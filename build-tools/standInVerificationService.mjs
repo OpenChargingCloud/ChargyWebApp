@@ -11,7 +11,7 @@
  * What it is not: a service. It replays with the same implementation the application uses,
  * so its report matches byte for byte, which no independent implementation would manage.
  * It accepts one policy. It keeps nothing, publishes nothing and knows no release but the
- * ones in standInKnownReleases.json.
+ * ones in standInReleaseReference.json.
  *
  * THE KEYS ARE PUBLIC TEST KEYS, derived from a constant scalar - they are the ones
  * ChargyCore.TS uses for its own flow fixtures, so a fixture chain also verifies against
@@ -20,6 +20,7 @@
  *
  *     node build-tools/standInVerificationService.mjs
  *     node build-tools/standInVerificationService.mjs --refuse
+ *     node build-tools/standInVerificationService.mjs --releases <file>
  *     node build-tools/standInVerificationService.mjs --print-keys
  *
  * The application reaches it through the dev server, which proxies /verification-service
@@ -35,7 +36,8 @@ import { CoseAlgorithms, CoseCurves, CoseKey } from '@vanaheimr/cose';
 import {
     appendEvidenceEndorsement, appendTimeRound, createEvidenceEndorsement, createEvidenceTimeRequest,
     createTimeRoundRequest, decodeVerificationEvidencePackage, extractOriginalEvidencePackage,
-    longTermKeyId, reproduceEvidencePackage, signTimeRound
+    identityMatchesRelease, longTermKeyId, normalizeApplicationRelease, reproduceEvidencePackage,
+    signTimeRound
 } from '@open-charging-cloud/chargy-core';
 
 /** Public TEST keys. The scalar is a constant, so every checkout derives the same key. */
@@ -53,7 +55,7 @@ export function standInPublicKeys() {
 }
 
 const here           = path => new URL(path, import.meta.url);
-const knownReleases  = () => Uint8Array.from(readFileSync(here('./standInKnownReleases.json')));
+const releaseReferencePath = () => here('./standInReleaseReference.json');
 const approvedPolicies = () => JSON.parse(readFileSync(here('./standInApprovedPolicies.json'), 'utf8')).policies;
 
 const unsigned = { allowUnsigned: true };
@@ -81,14 +83,36 @@ function carriesTimeRound(submitted) {
     try { createEvidenceTimeRequest(submitted); return false; } catch { return true; }
 }
 
-/** The release list this service holds, matched by name and version only. Nothing is verified. */
-function applicationCheck(opened) {
-    const reference = knownReleases();
-    const claimed   = opened.application?.application ?? null;
-    const releases  = JSON.parse(new TextDecoder().decode(reference)).releases;
-    const known     = claimed !== null && releases.some(release => release.name    === claimed.name &&
-                                                                  release.version === claimed.version);
-    return { result: known ? 'knownRelease' : 'unknownRelease', reference };
+/** The reference document as the service holds it: its bytes, where it is published, its releases. */
+export function readReleaseReference(path = releaseReferencePath()) {
+    const document = Uint8Array.from(readFileSync(path));
+    const parsed   = JSON.parse(new TextDecoder().decode(document));
+    return { document, published: parsed.published, releases: parsed.releases };
+}
+
+/**
+ * What the service can say about the identity inside the package: it looks the claimed build
+ * up in its reference of published releases.
+ *
+ * The comparison is Core's own: same name, version and commit, and every file the identity
+ * claims has to be a file of the release with the same size and the same digests. A list of
+ * names and versions would not do - two builds of one version are two different things, and
+ * telling them apart is the entire point of the check.
+ *
+ * A package without an identity gets no check at all: the endorsement then says nothing on
+ * the subject, which is not the same as saying that no release matches.
+ */
+function applicationCheck(opened, reference) {
+    const identity = opened.application;
+    if (!identity) return null;
+
+    const matching = reference.releases
+        .map(entry => normalizeApplicationRelease(entry))
+        .find(release => identityMatchesRelease(identity, release));
+
+    const uri = { uri: reference.published, document: reference.document };
+    return matching ? { result: 'knownRelease',   release: matching, reference: uri }
+                    : { result: 'unknownRelease',                    reference: uri };
 }
 
 /**
@@ -100,6 +124,7 @@ function applicationCheck(opened) {
  */
 export async function endorseSubmission(submitted, options = {}) {
     const { refuse = false, approved = approvedPolicies(), stampedAt = Date.now(),
+            reference = readReleaseReference(),
             signer = standInSigningKeys.service, timeAuthority = standInSigningKeys.timeAuthority } = options;
 
     if (carriesTimeRound(submitted))
@@ -108,6 +133,7 @@ export async function endorseSubmission(submitted, options = {}) {
             { status: 409 });
 
     const { bytes: pkg, opened, isChain } = innerPackage(submitted);
+    const check        = applicationCheck(opened, reference);
     const policyDigest = sha256Hex(Buffer.from(opened.policyJSON, 'utf8'));
     const ownSettings  = refuse || !approved.includes(policyDigest);
     // Its own settings know no meter key trust, so the findings differ and the statement refuses.
@@ -122,7 +148,7 @@ export async function endorseSubmission(submitted, options = {}) {
         application: { application: { name: 'Chargy stand-in verification service', version: '0.1.0' },
                        runtime: { kind: 'node', description: process.version }, origin: 'http://127.0.0.1:1609' },
         authority:   'Stand-in service of the ChargyWebApp development build. Not a verification service.',
-        applicationCheck: applicationCheck(opened)
+        ...(check ? { applicationCheck: check } : {})
     }, signer);
 
     // The signer's own report travels beside the signature, so a refusal can be read.
@@ -155,11 +181,15 @@ function main() {
     const { values } = parseArgs({ options: {
         port:         { type: 'string',  default: '1609' },
         refuse:       { type: 'boolean', default: false },
+        releases:     { type: 'string' },
         'print-keys': { type: 'boolean', default: false }
     } });
 
     const keys = standInPublicKeys();
     if (values['print-keys']) { console.log(JSON.stringify(keys, null, 2)); return; }
+
+    // Read once at startup, so a broken reference fails here and not inside an answer.
+    const reference = readReleaseReference(values.releases ?? releaseReferencePath());
 
     const server = createServer((request, response) => {
         const send = (status, type, body) => {
@@ -174,7 +204,8 @@ function main() {
 
         void readBody(request).then(async submitted => {
             const started = Date.now();
-            const answer  = await endorseSubmission(submitted, { refuse: values.refuse || url.searchParams.has('refuse') });
+            const answer  = await endorseSubmission(submitted,
+                { refuse: values.refuse || url.searchParams.has('refuse'), reference });
             console.log(`  endorse: ${submitted.byteLength} B ${answer.isChain ? 'chain' : 'package'}` +
                         ` -> ${answer.evidence.byteLength} B, findings ` +
                         `${answer.reproduction.findingsMatch ? 'confirmed' : 'REFUSED'}, ${Date.now() - started} ms`);
@@ -197,7 +228,9 @@ function main() {
         console.log(`  http://127.0.0.1:${values.port}/endorse` + (values.refuse ? '   (refusing every package)' : ''));
         console.log(`  service key      ${keys.service.keyId}`);
         console.log(`  time authority   ${keys.timeAuthority.keyId}`);
-        console.log(`  approved policy  ${approvedPolicies().join(', ')}\n`);
+        console.log(`  approved policy  ${approvedPolicies().join(', ')}`);
+        console.log(`  releases of      ${reference.published}`);
+        console.log(`                   ${reference.releases.map(r => r.name + ' ' + r.version).join(', ')}\n`);
     });
 }
 
