@@ -34,10 +34,10 @@ import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { CoseAlgorithms, CoseCurves, CoseKey } from '@vanaheimr/cose';
 import {
-    appendEvidenceEndorsement, appendTimeRound, createEvidenceEndorsement, createEvidenceTimeRequest,
-    createTimeRoundRequest, decodeVerificationEvidencePackage, extractOriginalEvidencePackage,
-    identityMatchesRelease, longTermKeyId, normalizeApplicationRelease, reproduceEvidencePackage,
-    signTimeRound
+    appendEvidenceEndorsement, appendTimeRound, chainExtends, createEvidenceEndorsement,
+    createEvidenceTimeRequest, createTimeRoundRequest, decodeVerificationEvidencePackage,
+    extractOriginalEvidencePackage, identityMatchesRelease, longTermKeyId,
+    normalizeApplicationRelease, reproduceEvidencePackage, signTimeRound
 } from '@open-charging-cloud/chargy-core';
 
 /** Public TEST keys. The scalar is a constant, so every checkout derives the same key. */
@@ -116,6 +116,27 @@ function applicationCheck(opened, reference) {
 }
 
 /**
+ * Whether what the service is about to hand back still holds everything it was handed, each
+ * entry at its place. The application asks the same question of the answer when it arrives, so
+ * this adds no trust - what it adds is the moment of asking: a service that notices it dropped
+ * something answers with an error, instead of handing out an archive that every reader will
+ * reject and nobody can explain. It is also the only check here that covers Core's appending
+ * itself, which is why both steps are asked separately: the message says which one lost it.
+ */
+export function assertAnswerExtends(before, after, step) {
+    let extended;
+    try {
+        extended = chainExtends(before, after);
+    } catch (error) {
+        throw Object.assign(new Error('The service built an archive that cannot be read, while ' + step +
+            ': ' + (error instanceof Error ? error.message : String(error))), { status: 500 });
+    }
+    if (!extended)
+        throw Object.assign(new Error('The service dropped or replaced an entry of the submitted package, while ' +
+            step + '. It answers with nothing rather than with that.'), { status: 500 });
+}
+
+/**
  * The answer of the service: replay, sign the statement, append it and fetch a time round.
  *
  * `approved` are the archived-policy digests this service accepts; a package whose policy
@@ -153,8 +174,11 @@ export async function endorseSubmission(submitted, options = {}) {
 
     // The signer's own report travels beside the signature, so a refusal can be read.
     const chain   = appendEvidenceEndorsement(submitted, endorsement, reproduction.actualReport);
+    assertAnswerExtends(submitted, chain, 'appending its endorsement');
+
     const request = createTimeRoundRequest(chain);
     const answer  = appendTimeRound(chain, request, [signTimeRound(request, stampedAt, 50, timeAuthority)]);
+    assertAnswerExtends(chain, answer, 'appending the time round');
     return {
         evidence: answer, isChain, policyDigest, reproduction,
         note: ownSettings

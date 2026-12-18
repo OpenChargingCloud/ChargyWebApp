@@ -33,6 +33,14 @@ export declare function standInPublicKeys(): {
     readonly timeAuthority: { readonly keyId: string; readonly coseKey: string };
 };
 
+/**
+ * Whether `after` still holds everything of `before`, each entry at its place. The service asks
+ * this of its own answer before it sends it: exported so a test can hand it a pair that does
+ * not extend, which the service itself cannot produce. Throws with `status` 500 when it does
+ * not hold, since only the service can be at fault there.
+ */
+export declare function assertAnswerExtends(before: Uint8Array, after: Uint8Array, step: string): void;
+
 export declare function endorseSubmission(submitted: Uint8Array, options?: {
     /** Replay with the service's own settings, so the answer is a signed refusal. */
     readonly refuse?:        boolean;

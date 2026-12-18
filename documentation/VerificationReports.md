@@ -149,6 +149,16 @@ application. `tests/standInVerificationService.test.ts` compares what the applic
 with what the service signs, because a drift between the two would otherwise show up as
 `unknownSigner` in the running application and nowhere else.
 
+**It checks its own answer before it sends it.** Since chargy-core 0.25.0 the service asks
+`chainExtends` the question the application asks of the answer when it arrives: does this still
+hold everything that was sent, each entry at its place? Both steps are asked separately, after
+the endorsement and after the time round, so the message names the one that lost an entry. This
+adds no trust - the application never takes the service's word for it - what it adds is the
+moment of asking: a service that notices its own mistake answers with an error rather than
+handing out an archive that every reader rejects and nobody can explain. While Core appends
+correctly it cannot fire, so the test calls the guard with a pair that does not extend, which
+is the only way to see that it would catch one.
+
 **What the stand-in is not.** It replays with the same implementation the application uses,
 so its report matches byte for byte, which no independent implementation would manage - in a
 real answer `reportMatches` is false and only `findingsMatch` is true. It accepts the one

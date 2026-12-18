@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { longTermKeyId, verifyEvidenceEndorsements } from "@open-charging-cloud/chargy-gui";
 import {
-    endorseSubmission, readReleaseReference, standInPublicKeys
+    assertAnswerExtends, endorseSubmission, readReleaseReference, standInPublicKeys
 } from "../build-tools/standInVerificationService.mjs";
 import {
     readStandInAnswer,
@@ -118,6 +118,35 @@ describe("standInVerificationService", () => {
     test("refuses a chain that already carries a time round, in words", async () => {
         await expect(endorseSubmission(bytesOf("step2-endorsed.vepl")))
             .rejects.toThrow(/already carries a time round/u);
+    });
+
+    /**
+     * The service asks of its own answer what the application asks of it: did this keep
+     * everything that was sent? It cannot fail while Core appends correctly, which is the
+     * point - so the guard is called here with a pair that does not extend, the only way to
+     * see that it would catch one.
+     */
+    test("checks its own answer against what it was handed", async () => {
+
+        const submitted = bytesOf("step1-export.vep");
+        const answer    = await endorseSubmission(submitted);
+
+        // What the service actually returned extends the submission, both steps included.
+        expect(() => { assertAnswerExtends(submitted, answer.evidence, "answering"); }).not.toThrow();
+
+        // An answer that is the bare package again has lost the signature and the round.
+        expect(() => { assertAnswerExtends(answer.evidence, submitted, "answering"); })
+            .toThrow(/dropped or replaced an entry/u);
+
+        // Two different answers to the same submission: neither extends the other.
+        const other = await endorseSubmission(submitted, { refuse: true });
+        expect(() => { assertAnswerExtends(answer.evidence, other.evidence, "answering"); })
+            .toThrow(/dropped or replaced an entry/u);
+
+        // An archive around other bytes cannot be compared at all, and says so as such.
+        expect(() => { assertAnswerExtends(submitted, bytesOf("step2-wrong-package.vepl"), "answering"); })
+            .toThrow(/cannot be read/u);
+
     });
 
     describe("the answer of the transport", () => {
