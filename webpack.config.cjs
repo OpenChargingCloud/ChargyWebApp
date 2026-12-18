@@ -47,8 +47,14 @@ const insecureTransportsRequested       = process.env.CHARGY_ALLOW_INSECURE_TRAN
 const privateNetworkTransportsRequested = process.env.CHARGY_ALLOW_PRIVATE_NETWORK_TRANSPORTS === '1' ||
                                           envArguments.includes('privateNetworkTransports');
 
+const standInVerificationServiceRequested = process.env.CHARGY_STANDIN_VERIFICATION_SERVICE      === '1' ||
+                                          envArguments.includes('standInVerificationService');
+
 const allowInsecureTransports           = mode !== 'production' && insecureTransportsRequested;
 const allowPrivateNetworkTransports     = mode !== 'production' && privateNetworkTransportsRequested;
+// Not a relaxed rule but an added one: the public key of a stand-in service, and the path
+// the dev server proxies to it. A production build carries no service configuration at all.
+const standInVerificationService        = mode !== 'production' && standInVerificationServiceRequested;
 
 for (const [ name, requested, allowed ] of [
   [ 'insecureTransports',       insecureTransportsRequested,       allowInsecureTransports       ],
@@ -59,6 +65,12 @@ for (const [ name, requested, allowed ] of [
   else if (requested)
     console.warn(`\n  !!  ${name} ignored: a production build never allows this.  !!\n`);
 }
+
+if (standInVerificationService)
+  console.warn('\n  !!  standInVerificationService: this build pins a PUBLIC TEST KEY as a verification\n' +
+               '  !!  service and talks to a stand-in on 127.0.0.1:1609. Do not deploy it.  !!\n');
+else if (standInVerificationServiceRequested)
+  console.warn('\n  !!  standInVerificationService ignored: a production build never carries one.  !!\n');
 
 /**
  * The schemes the page may connect to at all, enforced by the BROWSER through
@@ -266,7 +278,8 @@ module.exports = {
       __CHARGY_CORE_SHA512__:                      JSON.stringify(chargyCoreSHA512),
       __CHARGY_PACKAGE_METADATA__:                 JSON.stringify(aboutPackageMetadata),
       __CHARGY_ALLOW_INSECURE_TRANSPORTS__:        JSON.stringify(allowInsecureTransports),
-      __CHARGY_ALLOW_PRIVATE_NETWORK_TRANSPORTS__: JSON.stringify(allowPrivateNetworkTransports)
+      __CHARGY_ALLOW_PRIVATE_NETWORK_TRANSPORTS__: JSON.stringify(allowPrivateNetworkTransports),
+      __CHARGY_STANDIN_VERIFICATION_SERVICE__:     JSON.stringify(standInVerificationService)
     }),
     new webpack.ProvidePlugin({
       Buffer: ['buffer', 'Buffer'],
@@ -308,6 +321,13 @@ module.exports = {
     },
     port:  1608,
     hot:   true,
+    // Only for a build that carries the stand-in: the page then talks to its own origin, so
+    // neither the Content-Security-Policy nor a CORS rule has to be opened for a test tool.
+    // Start the service itself with: node build-tools/standInVerificationService.mjs
+    proxy: standInVerificationService
+             ? [ { context: [ '/verification-service' ], target: 'http://127.0.0.1:1609',
+                   pathRewrite: { '^/verification-service': '' } } ]
+             : [],
     allowedHosts: ['.chargeit-mobility.com'],
     open:  true
   }

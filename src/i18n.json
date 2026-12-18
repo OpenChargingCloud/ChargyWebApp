@@ -2066,5 +2066,25 @@
     "verificationReportUnreadable": {
         "de": "Dieser Prüfbericht konnte nicht gelesen werden. Er ist beschädigt oder stammt aus einer neueren Version.",
         "en": "This verification report could not be read. It is damaged or comes from a newer version."
+    },
+    "verificationServiceUnreachable": {
+        "de": "Der Prüfdienst konnte nicht angefragt werden. Der Bericht bleibt vollständig und nachrechenbar, nur ohne Signatur des Dienstes.",
+        "en": "The verification service could not be asked. The report stays complete and replayable, only without a signature of the service."
+    },
+    "standInServiceOperator": {
+        "de": "Platzhalter-Prüfdienst dieses Entwicklungsbuilds (kein echter Dienst)",
+        "en": "Stand-in verification service of this development build (not a real service)"
+    },
+    "standInServicePurpose": {
+        "de": "Den Ablauf aus Senden, Nachrechnen, Signieren und Zeitstempel in einem Entwicklungsbuild erproben. Es werden keine echten Daten gesendet und nichts wird veröffentlicht.",
+        "en": "To exercise the flow of sending, replaying, signing and timestamping in a development build. No real data is sent and nothing is published."
+    },
+    "standInServiceKeySource": {
+        "de": "öffentlicher TESTSCHLÜSSEL, in dieses Entwicklungsbuild eingebaut; niemals ein Vertrauensanker",
+        "en": "public TEST KEY, built into this development build; never a trust anchor"
+    },
+    "standInServiceRetention": {
+        "de": "Der Platzhalter läuft auf diesem Rechner und bewahrt nichts auf: Er antwortet und vergisst das Paket.",
+        "en": "The stand-in runs on this computer and keeps nothing: it answers and forgets the package."
     }
 }

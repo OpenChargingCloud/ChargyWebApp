@@ -3612,7 +3612,7 @@ body {
    The panel sits in the left bar, which is narrow on a small window, so the label/value
    pairs stack by default and only take two columns where there is room. */
 .verificationReportPanel { min-width: 0; overflow-wrap: anywhere; }
-.verificationReview {
+.verificationReview, .verificationSubmission, .verificationServiceResult {
     margin: 10px 0; padding: 12px; border: 1px solid #c4d4df; border-radius: 4px;
     min-width: 0; overflow-wrap: anywhere;
     h3 { margin: 0 0 10px 0; }
@@ -3633,10 +3633,28 @@ body {
     li[data-findings="differ"] { border-left-color: #d39393; background: #fff1f1; }
 }
 
+/* Sending the package is a request of its own, so the notice sits apart from the report. */
+.verificationSubmission {
+    background: #fff9e9; border-color: #e4c276;
+    section[data-section="submissionActions"] { border: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+    button { padding: 8px 12px; }
+    button[data-action="submit"] { font-weight: bold; }
+}
+
+/* Only a confirmed and authentic signature is green; a signed refusal is a result, not a failure. */
+.verificationServiceResult {
+    &[data-signed="yes"] { border-color: #88c971; background: #edf8e8; }
+    &[data-outcome="refused"] { border-color: #d39393; background: #fff1f1; }
+    &[data-outcome="failed"] { border-color: #d5b568; background: #fff7e5; }
+    p[data-preservation] { font-weight: bold; }
+}
+
 /* The left bar grows with the window, so a wide window is where the pairs fit side by side. */
 @media (min-width: 1100px) {
-    .verificationReview dl { grid-template-columns: minmax(150px, 240px) minmax(0, 1fr); gap: 4px 14px; }
-    .verificationReview dd { margin: 0; }
+    .verificationReview dl, .verificationSubmission dl, .verificationServiceResult dl {
+        grid-template-columns: minmax(150px, 240px) minmax(0, 1fr); gap: 4px 14px;
+    }
+    .verificationReview dd, .verificationSubmission dd, .verificationServiceResult dd { margin: 0; }
 }
 
 .poiCPOKeyList { display: flex; flex-wrap: wrap; gap: 8px; .securityFingerprint { max-width: 220px; } }

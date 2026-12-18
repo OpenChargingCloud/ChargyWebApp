@@ -176,7 +176,12 @@ import {
     openVerificationReport,
     renderVerificationReport
 }                                      from './verificationReportPanel';
-import type { VerificationReview }     from '@open-charging-cloud/chargy-gui';
+import { standInServiceConfig }        from './standInVerificationService';
+import type {
+    IVerificationServiceConfig,
+    IVerificationServiceResult,
+    VerificationReview
+}                                      from '@open-charging-cloud/chargy-gui';
 // import {
 //     normalizePublicKeys,
 //     tryParseStandalonePublicKeys
@@ -800,8 +805,14 @@ export class ChargyApp {
     private          currentPublicKeyLookup:             publicKeyInfo.IPublicKeyLookup                         | null   = null;
     private          currentSimpleURL:                   simpleURL.IURL                                         | null   = null;
     private          currentGlobalError:                 chargyInterfaces.ISessionCryptoResult                  | null   = null;
-    /** The opened verification report, kept so a language switch can draw it again. */
-    private          currentVerificationReport:          { review: VerificationReview; kind: VerificationReportKind } | null = null;
+    /**
+     * The opened verification report and, once it came back, the answer of the verification
+     * service. Both are kept, not the drawn HTML, so a language switch draws them again.
+     */
+    private          currentVerificationReport:          { review:         VerificationReview;
+                                                           kind:           VerificationReportKind;
+                                                           serviceResult:  IVerificationServiceResult | null } | null = null;
+
 
     private          liveLinkRefreshTimer:               ReturnType<typeof setTimeout>                          | null   = null;
     private          liveLinkRefreshGeneration:          number                                                          = 0;
@@ -3293,8 +3304,9 @@ export class ChargyApp {
                 throw new Error("The report could not be read");
 
             this.currentVerificationReport = {
-                review: openVerificationReport(new Uint8Array(file.data)),
-                kind:   kind
+                review:        openVerificationReport(new Uint8Array(file.data)),
+                kind:          kind,
+                serviceResult: null
             };
 
             this.renderCurrentVerificationReport();
@@ -3315,6 +3327,17 @@ export class ChargyApp {
 
     }
 
+    /**
+     * The verification service this build carries: in a development build the stand-in and
+     * its public test key, in every production build none at all (G13). The key is a
+     * constant of the build and never follows anything at runtime; only the wording of the
+     * notice does, which is why this is read again whenever the report is drawn.
+     */
+    private get verificationService(): IVerificationServiceConfig | null
+    {
+        return standInServiceConfig(key => this.chargy.GetLocalizedMessage(key));
+    }
+
     /** Draws the opened report in the current user interface language. */
     private renderCurrentVerificationReport(): void
     {
@@ -3326,8 +3349,27 @@ export class ChargyApp {
 
         this.verificationReportScreenDiv.replaceChildren(
             renderVerificationReport(current.review, document, {
-                language: this.UILanguage,
-                kind:     current.kind
+                language:        this.UILanguage,
+                kind:            current.kind,
+                service:         this.verificationService,
+                serviceResult:   current.serviceResult,
+                // The answer is kept, never the HTML, so the language switch redraws it too.
+                onServiceResult: (result: IVerificationServiceResult): void => {
+                    if (this.currentVerificationReport === null)
+                        return;
+                    this.currentVerificationReport = { ...this.currentVerificationReport, serviceResult: result };
+                    this.renderCurrentVerificationReport();
+                },
+                // Nothing left to show: the request could not even be made up, so say so and
+                // leave the report as it is - it is complete and replayable without a signature.
+                onServiceError:  (exception: unknown): void => {
+                    this.doGlobalError({
+                        status:    chargyInterfaces.SessionVerificationResult.InvalidSessionFormat,
+                        message:   this.chargy.GetMultilanguageText("verificationServiceUnreachable"),
+                        certainty: 0,
+                        exception: exception
+                    });
+                }
             })
         );
 

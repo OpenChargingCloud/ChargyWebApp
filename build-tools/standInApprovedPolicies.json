@@ -1,0 +1,14 @@
+{
+  "comment": [
+    "Archived-policy digests the stand-in verification service accepts: the SHA-256 of the",
+    "policy document inside a package, which Core compares against when it is asked to replay",
+    "with approvedPolicySha256. A service never takes this pin from the package it was sent;",
+    "it holds the digests of the policies its operator approved, which is what this file is.",
+    "A package whose policy is not listed here is replayed with the service's own settings,",
+    "and that replay does not confirm findings it never checked: the answer is a signed refusal.",
+    "The digest below is the policy of the ChargyCore.TS verification report flow fixtures."
+  ],
+  "policies": [
+    "03edab15e0f46cc45bc8a92327c172633bf9aff7c944c21c2bcc481daea0fbe0"
+  ]
+}

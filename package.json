@@ -20,6 +20,8 @@
     "build:production": "npm run clean && npm run sbom && npm run bundle:production",
     "start": "webpack serve --open",
     "start:testbench": "webpack serve --open --env insecureTransports --env privateNetworkTransports",
+    "start:verification-service": "webpack serve --open --env standInVerificationService",
+    "standin:verification-service": "node build-tools/standInVerificationService.mjs",
     "bundle:testbench": "webpack --config webpack.config.cjs --env insecureTransports --env privateNetworkTransports",
     "test": "vitest run --config tests/vitest.config.ts",
     "lint": "eslint .",

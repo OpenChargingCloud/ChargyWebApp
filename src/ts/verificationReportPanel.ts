@@ -17,29 +17,55 @@
 
 import {
     VerificationReview,
-    renderVerificationReview
+    longTermKeyId,
+    renderVerificationReview,
+    renderVerificationServiceResult,
+    renderVerificationSubmissionNotice,
+    submitForEndorsement,
+    verificationSubmission,
+    type IVerificationServiceConfig,
+    type IVerificationServiceResult,
+    type ReviewEndorsementTrust
 }                                       from '@open-charging-cloud/chargy-gui';
 import type { VerificationReportKind }  from './verificationReportFiles';
 
 /**
- * Reading side of a verification report: open the archive and show what it states.
+ * A verification report: open the archive, show what it states, and - where this build
+ * carries a verification service - send it there and show the signed answer.
  *
- * This is the read path only. It signs nothing, sends nothing and fetches nothing, so the
- * signatures in a report are listed as unchecked: the app carries no pinned verification
- * service key yet (G13 of the work plan), and no time service configuration either (G14).
- * Both belong to the later steps of package 8, together with creating and submitting a report.
+ * This panel signs nothing itself and never will: the signature of decision D1 comes from
+ * the service precisely because a page in a browser cannot hold a key that identifies its
+ * operator. What a build may carry is the PUBLIC key of that service, and only a
+ * development build does, pinned to the stand-in (see standInVerificationService.ts, G13).
+ * Without a service the panel is the read path alone: signatures are listed as unchecked
+ * claims, and no time services are configured either (G14).
  */
 
 export interface VerificationReportPanelOptions {
+
     /** BCP 47 tag of the user interface, as `ChargyApp.UILanguage` holds it. */
     readonly language: string;
+
     readonly kind: VerificationReportKind;
+
+    /** The verification service this build carries, or null in every production build. */
+    readonly service?: IVerificationServiceConfig | null;
+
+    /** Its answer, once it came back. The host keeps it so a language switch can draw it again. */
+    readonly serviceResult?: IVerificationServiceResult | null;
+
+    /** Receives the answer. The host keeps it and draws the panel anew. */
+    readonly onServiceResult?: (result: IVerificationServiceResult) => void;
+
+    /** Receives what no answer at all could be made of, e.g. a package that cannot be exported. */
+    readonly onServiceError?: (error: unknown) => void;
+
 }
 
 /**
  * A package a web application created carries no manifest signature, so an unsigned manifest
  * is accepted here and shown as unsigned. What dates such a package is a time round, which
- * only the long-term check can weigh - not done on this path.
+ * only the long-term check can weigh.
  */
 export function openVerificationReport(bytes: Uint8Array): VerificationReview {
     return VerificationReview.openPackage(bytes, { allowUnsigned: true });
@@ -53,7 +79,48 @@ export function renderVerificationReport(review: VerificationReview,
     panel.className = 'verificationReportPanel';
     panel.setAttribute('data-report-kind', options.kind);
 
-    panel.appendChild(renderVerificationReview(review, doc, { language: options.language }));
+    const service = options.service ?? null;
+    const answer  = options.serviceResult ?? null;
+
+    //#region The report itself, after the answer the one the answer wrapped
+
+    // Only a locally pinned key makes a signature in the chain more than a claim. Without a
+    // service there is none, and the review lists every endorsement as unchecked.
+    const shown = answer?.review ?? review;
+    panel.appendChild(renderVerificationReview(shown, doc, service === null
+        ? { language: options.language }
+        : { language:         options.language,
+            endorsementTrust: (): ReviewEndorsementTrust => ({
+                endorsers: [ { role: 'service', key: service.serviceKey } ]
+            }) }));
+
+    //#endregion
+
+    //#region Sending it, and what came back
+
+    // No decline button: not sending is not clicking. Declining would have to invent a result
+    // object that nothing stands behind, and the report is already here without a signature.
+    if (service !== null && answer === null)
+        panel.appendChild(renderVerificationSubmissionNotice(
+            verificationSubmission(review),
+            { operator:    service.operator,
+              purpose:     service.purpose,
+              fingerprint: longTermKeyId(service.serviceKey),
+              ...(service.endpoint  !== undefined ? { endpoint:  service.endpoint  } : {}),
+              ...(service.retention !== undefined ? { retention: service.retention } : {}),
+              ...(service.keySource !== undefined ? { keySource: service.keySource } : {}) },
+            doc,
+            { language: options.language,
+              onSubmit: async (): Promise<void> => {
+                  try { options.onServiceResult?.(await submitForEndorsement(review, service)); }
+                  catch (exception) { options.onServiceError?.(exception); }
+              } }));
+
+    if (service !== null && answer !== null)
+        panel.appendChild(renderVerificationServiceResult(answer, service.operator, doc,
+                                                          { language: options.language }));
+
+    //#endregion
 
     return panel;
 

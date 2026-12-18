@@ -1,0 +1,12 @@
+{
+  "comment": [
+    "The releases this stand-in claims to know, matched by name and version only. The real",
+    "check of decision D1 compares the per-file digests of a published release with the ones",
+    "the package claims; nothing of the kind happens here, and the endorsement records only",
+    "the SHA-512 of this document, not the document (G25). An application that is shown",
+    "knownRelease therefore cannot tell which list that was - which is the point of G25."
+  ],
+  "releases": [
+    { "name": "ChargyWebApp", "version": "1.6.0" }
+  ]
+}

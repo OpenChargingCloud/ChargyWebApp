@@ -41,3 +41,16 @@ export const allowInsecureTransports: boolean =
 export const allowPrivateNetworkTransports: boolean =
     typeof __CHARGY_ALLOW_PRIVATE_NETWORK_TRANSPORTS__ !== "undefined" &&
            __CHARGY_ALLOW_PRIVATE_NETWORK_TRANSPORTS__;
+
+/**
+ * Whether this build carries the stand-in verification service of decision D1: the public
+ * key of build-tools/standInVerificationService.mjs and the path the dev server proxies to
+ * it. A production build never carries it, so a shipped application has no service
+ * configured at all and its reports stay unsigned by any service, clearly labelled.
+ *
+ *     npm run start:verification-service
+ *     npm run bundle -- --env standInVerificationService
+ */
+export const standInVerificationService: boolean =
+    typeof __CHARGY_STANDIN_VERIFICATION_SERVICE__ !== "undefined" &&
+           __CHARGY_STANDIN_VERIFICATION_SERVICE__;
