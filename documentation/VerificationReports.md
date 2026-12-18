@@ -226,7 +226,7 @@ test suite stayed green, because the copy and the installed build were both from
 state and agreed with each other. When that test fails, copy the fixtures again from
 ChargyCore.TS and regenerate `SOURCE.json`; do not edit either by hand.
 
-**Which Core this is, and why it is not in the lockfile.** chargy-core 0.24.1 is published,
+**Which Core this is, and why it is not in the lockfile.** chargy-core 0.25.0 is published,
 but this application does not depend on it directly: it reaches it through chargy-gui, and the
 chargy-gui this work needs is not released yet - the published 0.8.1 still asks for
 chargy-core `^0.23.0`. Until that release, both packages are put into `node_modules` by hand,
@@ -235,4 +235,4 @@ chargy-core from the registry artifact and chargy-gui from a local `npm pack`, a
 path would be a lie for everyone else who checks this out. `npm ci` therefore installs the
 *published* pair, and the fixture test above is what says so out loud instead of letting the
 mismatch pass as a mysterious parse error. ChargyGUI.TS, which does depend on chargy-core
-directly, has it from the registry as `^0.24.1` like any other dependency.
+directly, has it from the registry as `^0.25.0` like any other dependency.
