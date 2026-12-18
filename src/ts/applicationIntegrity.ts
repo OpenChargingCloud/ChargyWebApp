@@ -282,12 +282,20 @@ function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
 }
 
 /**
- * The same value `computeApplicationSHA512` returns, derived from the per-file digests
- * instead of from the files. Both are in the identity of a report, so a test compares them:
- * were they ever to drift apart, the report would state one build and the version check
+ * The value of the **version check**, `computeApplicationSHA512`, derived from the per-file
+ * digests instead of from the files. Both are in the identity of a report, so a test compares
+ * them: were they ever to drift apart, the report would state one build and the version check
  * another, and nothing in the running application would say which.
+ *
+ * Not a build digest, which is why it is not called one. It answers "are these delivered bytes
+ * the build published under this version" - its counterpart is published, and signed, per
+ * version at `versions/<version>`, so its byte form is not ours to change. The question "which
+ * files does this build consist of" is answered by Core's `applicationBuildDigest`, over the
+ * same files in a form specified for everyone: canonical JSON of the list sorted by path. Two
+ * questions, two values, and they are never equal - this one even changes with the order the
+ * page loaded the files.
  */
-export async function combinedSHA512OfArtifacts(artifacts: readonly ApplicationArtifactDigests[]): Promise<string> {
+export async function versionCheckHashOfArtifacts(artifacts: readonly ApplicationArtifactDigests[]): Promise<string> {
 
     const combined = concatenateDigestBuffers(
                          artifacts.map(artifact => hexToBytes(artifact.sha512).buffer)

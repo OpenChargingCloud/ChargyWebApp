@@ -1699,7 +1699,11 @@
         "de": "Thüringer Ministerium für Wirtschaft, Wissenschaft und Digitale Gesellschaft",
         "en": "Thuringian Ministry for Economic Affairs, Science and Digital Society"
     },
-    "chargyGuiHashLabel": {
+    "applicationHashLabel": {
+    "de": "SHA-512 der ausgelieferten Dateien, verglichen mit dem veröffentlichten Build:",
+    "en": "SHA-512 of the delivered files, compared with the published build:"
+  },
+  "chargyGuiHashLabel": {
         "de": "SHA-512-Hashwert der Chargy GUI v{version}:",
         "en": "SHA-512 hash of Chargy GUI v{version}:"
     },

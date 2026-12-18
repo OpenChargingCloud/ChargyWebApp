@@ -3,7 +3,7 @@ import {
     applicationArtifactPath,
     buildVersionInfoURL,
     collectApplicationIntegrityAssets,
-    combinedSHA512OfArtifacts,
+    versionCheckHashOfArtifacts,
     computeApplicationSHA512,
     fetchApplicationArtifacts,
     formatSHA512Groups,
@@ -198,7 +198,7 @@ describe("applicationIntegrity artifacts", () => {
 
         const artifacts = await fetchApplicationArtifacts(assets, "https://chargy.charging.cloud/index.html", servedFetch());
 
-        expect(await combinedSHA512OfArtifacts(artifacts))
+        expect(await versionCheckHashOfArtifacts(artifacts))
             .toBe(await computeApplicationSHA512(assets, servedFetch()));
 
     });

@@ -57,15 +57,25 @@ the same files give the same value in any order and an identity, a published rel
 release manifest can be compared without reading three lists side by side. It is derived, not
 stored, and nothing in this application computes or keeps it.
 
-**It is not the version-check hash, and the two must not be merged.**
-`computeApplicationSHA512` hashes the per-file SHA-512 digests concatenated in the order the
-page loaded them, and the value is compared against what
-`chargy.charging.cloud/apps/web/versions/<version>` publishes. It answers "is this the build
-that was published under this version", for which there is an existing published value; the
-build digest answers "do two lists name the same files", for anyone at all, which is why
-Core defines its byte form down to the key order. Same inputs, different questions, different
-values - `tests/applicationIntegrity.test.ts` pins the first against the artifacts of a
-report so the two can never quietly start naming different builds.
+### Two hashes of the same files, and the two questions they answer
+
+The application shows a second SHA-512 over the very same files, in the About screen, and the
+two are never the same number. They are labelled by their question rather than by their
+algorithm, because "SHA-512 of this software" would fit both and distinguish nothing:
+
+| Question | Value | Where |
+| --- | --- | --- |
+| **Are these delivered bytes the build published under this version?** | `computeApplicationSHA512`: the per-file SHA-512 digests concatenated in the order the page loaded them, hashed once more. Compared against what `chargy.charging.cloud/apps/web/versions/<version>` publishes, whose package entry also carries signatures. | About screen |
+| **Which files does this build consist of?** | `applicationBuildDigest` (Core): canonical JSON of the artifact list sorted by path, written `SHA-512:…`. Compared with the same value over another list - a release, a release manifest, the release in an `applicationCheck`. | Report view, beside the list of files |
+
+The first needs the bytes and has a published counterpart, so its byte form is not this
+repository's to change: a different formula would make the check read "false" for every
+genuine build until every published version is re-issued and re-signed. The second needs only
+a report, which is exactly why a verification service or another implementation can ask it.
+`versionCheckHashOfArtifacts` in `applicationIntegrity.ts` derives the first from the
+artifacts of a report, and a test holds the two to the same value, so the report and the
+version check can never quietly name different builds. It is deliberately not called a build
+digest - that name belongs to the other question.
 
 Two of the fields are not in the sources and have to come from the build:
 
