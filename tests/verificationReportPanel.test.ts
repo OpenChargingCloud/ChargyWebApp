@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { DOMImplementation } from "@oozcitak/dom";
 import {
+    applicationBuildDigest,
     longTermKeyId,
     submitForEndorsement,
     type IApplicationIdentityInput,
@@ -371,6 +372,17 @@ describe("verificationReportPanel", () => {
             expect(review.application?.components.map(component => component.name)).toContain("@open-charging-cloud/chargy-core");
             expect(review.application?.artifacts.map(artifact => artifact.path)).toEqual([ "index.html" ]);
             expect(review.application?.origin).toBe("https://chargy.charging.cloud");
+
+            // Since chargy-core 0.24.1 one value pins all delivered files of a build, and the
+            // report view shows it. Asserted on the rendered text: this application reaches the
+            // view through an unreleased chargy-gui put into node_modules by hand, and an
+            // overlay left behind once already showed a field as "[object Object]" with every
+            // test still green.
+            const digest = applicationBuildDigest(review.application?.artifacts ?? []);
+            expect(digest).toMatch(/^SHA-512:[0-9a-f]{128}$/u);
+            const root = renderVerificationReport(review, createDoc(),
+                                                  { language: "de", kind: "vep", origin: "created" });
+            expect(sectionOf(root, "application")?.textContent).toContain(digest);
 
         });
 
