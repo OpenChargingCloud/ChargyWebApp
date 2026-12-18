@@ -1699,7 +1699,23 @@
         "de": "Thüringer Ministerium für Wirtschaft, Wissenschaft und Digitale Gesellschaft",
         "en": "Thuringian Ministry for Economic Affairs, Science and Digital Society"
     },
-    "applicationHashLabel": {
+    "applicationHashMatches": {
+    "de": "Die ausgelieferten Dateien entsprechen dem für v{version} veröffentlichten Build. Verglichen wurden allein die Prüfwerte; eine Signatur des veröffentlichten Eintrags wird hier nicht geprüft.",
+    "en": "The delivered files match the build published for v{version}. Only the check values were compared; no signature of the published entry is checked here."
+  },
+  "applicationHashDiffers": {
+    "de": "Die ausgelieferten Dateien weichen vom für v{version} veröffentlichten Build ab.",
+    "en": "The delivered files differ from the build published for v{version}."
+  },
+  "applicationHashNoPublishedValue": {
+    "de": "Es wurde nichts verglichen: Der veröffentlichte Prüfwert war nicht zu bekommen. Ob diese Auslieferung der veröffentlichte Build ist, bleibt damit offen - widerlegt ist es nicht.",
+    "en": "Nothing was compared: the published check value could not be obtained. Whether this delivery is the published build is therefore open - it is not disproved."
+  },
+  "applicationHashNotComputed": {
+    "de": "Es wurde nichts verglichen: Der Prüfwert dieser Auslieferung ließ sich nicht berechnen.",
+    "en": "Nothing was compared: the check value of this delivery could not be computed."
+  },
+  "applicationHashLabel": {
     "de": "SHA-512 der ausgelieferten Dateien, verglichen mit dem veröffentlichten Build:",
     "en": "SHA-512 of the delivered files, compared with the published build:"
   },

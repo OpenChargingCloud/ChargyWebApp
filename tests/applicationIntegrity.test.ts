@@ -10,6 +10,7 @@ import {
     hashesMatch,
     isContentHashedAsset,
     normalizeSHA512,
+    versionCheckOutcome,
     type IntegrityDocumentLike
 } from "../src/ts/applicationIntegrity";
 
@@ -129,6 +130,38 @@ describe("applicationIntegrity", () => {
             .toBe("https://chargy.charging.cloud/apps/web/versions/1.4.7");
         expect(buildVersionInfoURL("https://chargy.charging.cloud/apps/web/versions", "1.4.7"))
             .toBe("https://chargy.charging.cloud/apps/web/versions/1.4.7");
+    });
+
+});
+
+describe("the outcome of the version check", () => {
+
+    const local = "a".repeat(128);
+
+    test("tells a match from a difference", () => {
+
+        expect(versionCheckOutcome(local, local)).toBe("matches");
+        expect(versionCheckOutcome(local, "0x" + local.toUpperCase())).toBe("matches");
+        expect(versionCheckOutcome(local, "b".repeat(128))).toBe("differs");
+
+    });
+
+    // The point of the whole type. A request that failed, a version nobody published a value
+    // for, a response that could not be read: all three used to print the same "false" as a
+    // real mismatch, which told the reader this software was not the published build.
+    test("a value that was never obtained is not a value that differs", () => {
+
+        expect(versionCheckOutcome(local, undefined)).toBe("noPublishedValue");
+        expect(versionCheckOutcome(local, "")).toBe("noPublishedValue");
+
+    });
+
+    test("says nothing about the files when this application has no value of its own", () => {
+
+        expect(versionCheckOutcome("", local)).toBe("notComputed");
+        expect(versionCheckOutcome("0x", local)).toBe("notComputed");
+        expect(versionCheckOutcome("", undefined)).toBe("notComputed");
+
     });
 
 });

@@ -162,7 +162,8 @@ import {
     collectApplicationIntegrityAssets,
     computeApplicationSHA512,
     formatSHA512Groups,
-    hashesMatch
+    versionCheckOutcome,
+    type VersionCheckOutcome
 }                                      from './applicationIntegrity';
 import { currentApplicationIdentity }  from './applicationIdentity';
 import {
@@ -298,6 +299,21 @@ type ChargingProgressChartData = {
     unit:           string;
     datasetLabel:   string;
     yAxisLabel:     string;
+};
+
+/**
+ * The sentence and the icon for each outcome of the version check.
+ *
+ * Never a bare `true` or `false`: a reader has to see *what* was compared, and a published
+ * value that could not be fetched, found or read is not a value that differs. The two used to
+ * print the same `false`, which said "this software is not the published build" when all that
+ * had happened was a failed request.
+ */
+const versionCheckWording: Record<VersionCheckOutcome, { key: string, icon: string }> = {
+    matches:          { key: "applicationHashMatches",          icon: "fas fa-check-circle"    },
+    differs:          { key: "applicationHashDiffers",          icon: "fas fa-times-circle"    },
+    noPublishedValue: { key: "applicationHashNoPublishedValue", icon: "fas fa-question-circle" },
+    notComputed:      { key: "applicationHashNotComputed",      icon: "fas fa-question-circle" }
 };
 
 interface IApplicationHashSignaturesResponse {
@@ -681,6 +697,8 @@ export class ChargyApp {
     public           i18n:                               chargyLib.I18NDictionary          = {};
     public           UILanguage:                         SupportedLanguage                 = "en";
 
+    /** The last outcome of the version check, to draw again when the language changes. */
+    private lastVersionCheckOutcome:                     VersionCheckOutcome | null        = null;
     private readonly currentAppInfos:                    ApplicationInfo | null            = null;
     private readonly currentVersionInfos:                ApplicationVersionInfo | null     = null;
     private readonly currentPackage:                     ApplicationPackage | null         = null;
@@ -1343,6 +1361,11 @@ export class ChargyApp {
                 this.applicationHash     != "")
             {
 
+                // children[2] is #equalityCheck, which calcApplicationHash writes the outcome
+                // of the version check into. Nothing ever assigns currentAppInfos,
+                // currentVersionInfos or currentPackage - they are readonly and null - so this
+                // block cannot run today; were it ever wired up, it would have to write its
+                // signature result somewhere else instead of over that sentence.
                 const sigHeadDiv = this.applicationHashDiv.children[2];
 
                 if (sigHeadDiv != null)
@@ -1915,6 +1938,12 @@ export class ChargyApp {
 
         this.chargyCoreHashTextDiv.textContent =
             this.chargy.GetLocalizedMessage("chargyCoreHashLabel").replace("{version}", corePackageJson.version);
+
+        // An icon and a version number in the sentence, so the loop above cannot redo this one:
+        // it would leave the icon out and "{version}" in. Drawing the stored outcome again is
+        // the whole of it - the comparison itself is not repeated.
+        if (this.lastVersionCheckOutcome !== null)
+            this.showVersionCheckOutcome(this.lastVersionCheckOutcome);
 
         for (const element of Array.from(document.querySelectorAll<HTMLElement>("[data-i18n-title-key]")))
         {
@@ -3654,6 +3683,23 @@ export class ChargyApp {
 
     //#region calcApplicationHash           (...)
 
+    private showVersionCheckOutcome(outcome: VersionCheckOutcome): void
+    {
+
+        const wording = versionCheckWording[outcome];
+
+        // Kept so applyTranslations can draw the same outcome again in the other language.
+        this.lastVersionCheckOutcome = outcome;
+
+        // The outcome in a form a test can read, since the sentence itself is translated.
+        this.equalityCheckDiv.setAttribute("data-outcome", outcome);
+
+        setIconContent(this.equalityCheckDiv,
+                       wording.icon,
+                       this.chargy.GetLocalizedMessage(wording.key).replace("{version}", this.appVersion));
+
+    }
+
     private async calcApplicationHash(): Promise<void>
     {
 
@@ -3661,37 +3707,49 @@ export class ChargyApp {
 
         try
         {
-
             this.applicationHash                      = await computeApplicationSHA512(files);
             this.applicationHashValueDiv.textContent  = formatSHA512Groups(this.applicationHash);
-            this.equalityCheckDiv.textContent         = "false";
+        }
+        catch (error)
+        {
+            // Not even our own value, so nothing was compared. Saying "differs" here would
+            // blame the delivered files for a failure of this very function.
+            console.error("An error occurred:", error);
+            this.showVersionCheckOutcome("notComputed");
+            return;
+        }
 
-            if (this.appVersion === "")
-                return;
+        // Until a published value is in hand, nothing has been compared - and that is what the
+        // reader is told, right up to the moment a value arrives.
+        this.showVersionCheckOutcome("noPublishedValue");
+
+        if (this.appVersion === "")
+            return;
+
+        try
+        {
 
             const response = await fetch(buildVersionInfoURL(this.versionsURL, this.appVersion), {
                 headers:     { Accept: "application/json" },
                 credentials: "omit"
             });
 
-            if (response.ok)
-            {
-                try
-                {
-                    const body       = await response.json() as IApplicationHashSignaturesResponse;
-                    const version    = body.versions.find(versionInfo => versionInfo.version === this.appVersion);
-                    const _package   = version?.packages.find(packageInfo => packageInfo.name === "webpack") ?? version?.packages[0];
-                    const remoteHash = _package?.cryptoHashes[0]?.SHA512;
+            if (!response.ok)
+                return;
 
-                    this.equalityCheckDiv.textContent = hashesMatch(this.applicationHash, remoteHash).toString();
-                }
-                catch (_exception)
-                {
-                    // Keep the explicit false result for malformed responses.
-                }
-            }
+            const body       = await response.json() as IApplicationHashSignaturesResponse;
+            const version    = body.versions.find(versionInfo => versionInfo.version === this.appVersion);
+            const _package   = version?.packages.find(packageInfo => packageInfo.name === "webpack") ?? version?.packages[0];
+            const remoteHash = _package?.cryptoHashes[0]?.SHA512;
 
-        } catch (error) {
+            // No value published for this version, or none this response could be read for:
+            // a question, not a verdict, which is why versionCheckOutcome has four of them.
+            this.showVersionCheckOutcome(versionCheckOutcome(this.applicationHash, remoteHash));
+
+        }
+        catch (error)
+        {
+            // Unreachable, or a response that could not be read: still no published value.
             console.error("An error occurred:", error);
         }
 

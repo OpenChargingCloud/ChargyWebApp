@@ -163,6 +163,28 @@ export function normalizeSHA512(hash: string): string {
     return hash.replace(/^0x/i, "").replace(/\s/g, "").toLowerCase();
 }
 
+/**
+ * What comparing a delivery with the published build came out as.
+ *
+ * Deliberately four cases and not a boolean: a published value that could not be fetched,
+ * found or read is not a value that differs, and a check value this application failed to
+ * compute says nothing about the files either. A boolean answers all three with `false`.
+ */
+export type VersionCheckOutcome = "matches" | "differs" | "noPublishedValue" | "notComputed";
+
+export function versionCheckOutcome(localHash:     string,
+                                    publishedHash: string | undefined): VersionCheckOutcome {
+
+    if (normalizeSHA512(localHash) === "")
+        return "notComputed";
+
+    if (publishedHash === undefined || publishedHash === "")
+        return "noPublishedValue";
+
+    return hashesMatch(localHash, publishedHash) ? "matches" : "differs";
+
+}
+
 export function hashesMatch(localHash: string,
                             remoteHash: string | undefined): boolean {
 
