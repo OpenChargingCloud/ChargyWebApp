@@ -199,3 +199,13 @@ do: two Core builds carried the number 0.24.0 and disagreed about the format of
 test suite stayed green, because the copy and the installed build were both from the older
 state and agreed with each other. When that test fails, copy the fixtures again from
 ChargyCore.TS and regenerate `SOURCE.json`; do not edit either by hand.
+
+**Which Core this is, and why it is not in the lockfile.** chargy-core 0.24.0 is published, but
+this application does not depend on it directly: it reaches it through chargy-gui, and the
+chargy-gui this work needs is not released yet - the published 0.8.1 still asks for
+chargy-core `^0.23.0`. Until that release, both packages are put into `node_modules` by hand,
+chargy-core from the registry artifact and chargy-gui from a local `npm pack`, and
+`package.json` and the lockfile are deliberately left alone: a lockfile that named a local
+path would be a lie for everyone else who checks this out. `npm ci` therefore installs the
+*published* pair, and the fixture test above is what says so out loud instead of letting the
+mismatch pass as a mysterious parse error.
