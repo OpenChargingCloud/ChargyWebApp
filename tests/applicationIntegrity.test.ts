@@ -1,8 +1,11 @@
 import { describe, expect, test } from "vitest";
 import {
+    applicationArtifactPath,
     buildVersionInfoURL,
     collectApplicationIntegrityAssets,
+    combinedSHA512OfArtifacts,
     computeApplicationSHA512,
+    fetchApplicationArtifacts,
     formatSHA512Groups,
     hashesMatch,
     isContentHashedAsset,
@@ -126,6 +129,89 @@ describe("applicationIntegrity", () => {
             .toBe("https://chargy.charging.cloud/apps/web/versions/1.4.7");
         expect(buildVersionInfoURL("https://chargy.charging.cloud/apps/web/versions", "1.4.7"))
             .toBe("https://chargy.charging.cloud/apps/web/versions/1.4.7");
+    });
+
+});
+
+describe("applicationIntegrity artifacts", () => {
+
+    const assets = [
+        "https://chargy.charging.cloud/index.html",
+        "https://chargy.charging.cloud/css/chargy.a1b2c3d4e5f6.css",
+        "https://chargy.charging.cloud/chargyWebApp-bundle.0123456789ab.js"
+    ];
+
+    const bodies = new Map<string, string>([
+        [ assets[0] ?? "", "<html>index</html>" ],
+        [ assets[1] ?? "", "body{color:black}" ],
+        [ assets[2] ?? "", "console.log('ok');" ]
+    ]);
+
+    function servedFetch(seen?: string[]): typeof fetch {
+        return async (input, init): Promise<Response> => {
+            await Promise.resolve();
+            const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+            seen?.push(`${url} ${String(init?.cache)}`);
+            const body = bodies.get(url);
+            return body === undefined ? new Response(null, { status: 404 }) : new Response(body, { status: 200 });
+        };
+    }
+
+    test("states asset paths relative to the page, as Core requires them", () => {
+
+        expect(applicationArtifactPath("https://chargy.charging.cloud/index.html",
+                                       "https://chargy.charging.cloud/index.html")).toBe("index.html");
+        expect(applicationArtifactPath("https://chargy.charging.cloud/css/chargy.css",
+                                       "https://chargy.charging.cloud/")).toBe("css/chargy.css");
+        expect(applicationArtifactPath("https://example.org/apps/chargy/css/chargy.css",
+                                       "https://example.org/apps/chargy/index.html?x=1")).toBe("css/chargy.css");
+
+        // An asset above the page keeps a path of its own rather than one with a '..' segment,
+        // which Core rejects; one that is the page directory itself has no path at all.
+        expect(applicationArtifactPath("https://example.org/shared/chargy.css",
+                                       "https://example.org/apps/chargy/index.html")).toBe("shared/chargy.css");
+        expect(() => applicationArtifactPath("https://example.org/apps/chargy/",
+                                            "https://example.org/apps/chargy/index.html")).toThrow(/relative path/);
+
+    });
+
+    test("digests every asset once, with both algorithms and its byte count", async () => {
+
+        const seen: string[] = [];
+        const artifacts = await fetchApplicationArtifacts(assets, "https://chargy.charging.cloud/index.html", servedFetch(seen));
+
+        expect(artifacts.map(artifact => artifact.path)).toEqual([
+            "index.html", "css/chargy.a1b2c3d4e5f6.css", "chargyWebApp-bundle.0123456789ab.js"
+        ]);
+        expect(artifacts.map(artifact => artifact.bytes)).toEqual([ 18, 17, 18 ]);
+        expect(seen).toHaveLength(3);
+        expect(seen[0]).toContain("no-cache");
+        expect(seen[1]).toContain("default");
+
+        // SHA-256 of "<html>index</html>", so a change to the hashing shows up as a value,
+        // not only as a shape.
+        expect(artifacts[0]?.sha256).toBe("03177744232ae062e284caf9ef78e6b5816c6e64786a6d010879e4d1c70d30c1");
+
+    });
+
+    test("the per-file digests derive the very hash the version check compares", async () => {
+
+        const artifacts = await fetchApplicationArtifacts(assets, "https://chargy.charging.cloud/index.html", servedFetch());
+
+        expect(await combinedSHA512OfArtifacts(artifacts))
+            .toBe(await computeApplicationSHA512(assets, servedFetch()));
+
+    });
+
+    test("a missing asset fails the identity instead of leaving a file out of it", async () => {
+
+        await expect(fetchApplicationArtifacts([ ...assets, "https://chargy.charging.cloud/gone.js" ],
+                                               "https://chargy.charging.cloud/index.html",
+                                               servedFetch())).rejects.toThrow(/HTTP 404/);
+
+        await expect(fetchApplicationArtifacts([], "https://chargy.charging.cloud/index.html", servedFetch()))
+            .rejects.toThrow(/No application assets/);
+
     });
 
 });

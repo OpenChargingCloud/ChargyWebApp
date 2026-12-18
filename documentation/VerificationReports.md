@@ -8,9 +8,22 @@ parties and time rounds. Both are described in ChargyCore.TS, in
 
 ## What this application does today
 
+**It creates one.** After a charge transparency record has been checked, "Prüfbericht
+erstellen" packages it: Core runs the verification again, offline, over copies of exactly the
+bytes that were loaded, and the result goes into a `.vep` together with those inputs, the
+decision log, the policy and this application's identity. The report can then be saved,
+replayed, and - in a development build - sent to a verification service.
+
+The report is not a transcript of the screen. It is an independent run over the input files
+alone, without the live link, the resolved URLs or anything else the session view may have
+fetched while showing them, and it says only what those files on their own show. That is
+what makes it replayable by someone who has nothing but the file.
+
 **It reads one.** Load a `.vep` or a `.vepl` through "Datensätze laden" or drop it on the
 input area, and the report is shown: what was checked, what the producing application claims
 about itself, which signatures the archive carries and what the report does not establish.
+"Offline erneut prüfen" runs the verification again against this application's own rules and
+says whether the report and its policy still match - never using the pin the archive carries.
 
 A report is opened on its own. Dropped together with other files it is refused rather than
 merged with them, because opening one replaces the whole screen.
@@ -18,6 +31,34 @@ merged with them, because opening one replaces the whole screen.
 **A development build also sends one.** Only a build that was told to carry the stand-in
 verification service shows the notice of decision D6 and can send the package; see below.
 A shipped build carries no service at all.
+
+## The identity of this build
+
+A created package names the build that made it, in `software/application.json`: the release
+name and version, the full Git commit where the build was given one, the versions of
+chargy-core and chargy-gui, the runtime, the origin the page was served from, and a digest
+pair and byte count for every file the page actually loaded - `index.html`, the stylesheet
+and the bundle, under the paths they have relative to the page.
+
+Every one of those is a claim of this build about this build, and a modified build can copy
+all of them, so none of it is evidence on its own. What it is for is a replay: it names the
+release someone else has to obtain independently, and the per-file digests are what a rebuild
+of that release is compared against, file by file.
+
+Two of the fields are not in the sources and have to come from the build:
+
+    CHARGY_COMMIT=<full 40 or 64 hex digits> npm run bundle -- --mode production
+
+A build that was not given one states `null` rather than an abbreviated hash or a tag, which
+would name a commit nobody can resolve. The chargy-gui version is read from the package that
+is really bundled, not from the range `package.json` asks for, and chargy-core is not claimed
+at all: Core writes that itself and rejects a claim of its own version.
+
+The runtime description is the browser's user agent. A replay wants to know which engine
+produced a report, and the string travels with every request to a verification service
+anyway - but it is also the most identifying field in the whole identity, and the notice of
+D6 does not name it (G17 and new). Whether an identity should carry the full user agent, a
+reduced form, or nothing, is a question for the specification.
 
 ## What it deliberately does not do yet
 
@@ -33,10 +74,14 @@ consequences, each visible in the display rather than hidden:
   COSE keys of the time authorities and a quorum. Where the application gets that
   configuration, who updates it and what the default is, is open (G14). The stand-in brings
   one for its own time stamp service, and for nothing else.
-- **No report is created.** Creating a package needs the application identity in the form
-  Core expects - per-file digests, commit, components, runtime, origin - which this
-  application does not assemble yet. Everything the service flow does here starts from a
-  package that was loaded, not from one this application made.
+- **No release reference exists to check an identity against.** The identity states the
+  digests of the files that were served; nothing published alongside a release says what they
+  should be. A signed release manifest and a reproducible build are what would turn the
+  identity from a claim into something checkable, and neither exists yet.
+- **Only loaded files become a report.** A report is made of input bytes that were captured
+  whole, before anything parsed or expanded them. A live link has no such set - it keeps
+  changing - and a run with a file that failed to load has none either. In both cases the
+  button is simply not offered, rather than a report being made of something else.
 
 A refusal is still recognisable without any of this: a signer whose own replay found
 something else is shown as a refusal, with the differing paths recomputed locally from the
@@ -116,5 +161,12 @@ the flow fixtures of ChargyCore.TS, driving the very tool the development build 
 behind the transport the GUI asks the host for: confirmation, signed refusal, an already
 stamped chain, a round from a clock ahead of this one, and both languages.
 `tests/standInVerificationService.test.ts` covers the service itself and the pinned keys.
+The created path is checked there too, over a charge transparency record fixture: that the
+package carries this application's identity, that a dated report still reproduces byte for
+byte from the archived files alone, and that a created report goes to the service and comes
+back signed. `tests/applicationIdentity.test.ts` checks the claims against the only judge
+that matters, Core's own normalization, and `tests/applicationIntegrity.test.ts` checks that
+the per-file digests derive exactly the combined hash the version check compares, so the
+report and the version check can never name two different builds.
 `tests/fixtures/VerificationReportFlow/README.md` names the source of the fixtures; what the
 read-path tests assert comes from their `expected.json`.

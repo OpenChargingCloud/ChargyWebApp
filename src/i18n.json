@@ -2086,5 +2086,21 @@
     "standInServiceRetention": {
         "de": "Der Platzhalter läuft auf diesem Rechner und bewahrt nichts auf: Er antwortet und vergisst das Paket.",
         "en": "The stand-in runs on this computer and keeps nothing: it answers and forgets the package."
+    },
+    "createVerificationReportLabel": {
+        "de": "Prüfbericht erstellen",
+        "en": "Create verification report"
+    },
+    "createVerificationReportFailed": {
+        "de": "Der Prüfbericht konnte nicht erstellt werden: ",
+        "en": "The verification report could not be created: "
+    },
+    "verificationReportCreatedNote": {
+        "de": "Dieser Prüfbericht ist eine eigenständige, nachrechenbare Prüfung der geladenen Dateien, hier auf diesem Gerät erstellt. Er ist von niemandem signiert: eine Webanwendung hat keinen Schlüssel, der ihren Betreiber ausweist.",
+        "en": "This verification report is an independent, replayable check of the loaded files, created here on this device. It is signed by nobody: a web application has no key that identifies its operator."
+    },
+    "verificationReportSaveFailed": {
+        "de": "Der Prüfbericht konnte nicht gespeichert werden: ",
+        "en": "The verification report could not be saved: "
     }
 }

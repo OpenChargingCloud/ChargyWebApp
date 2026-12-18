@@ -13,3 +13,5 @@ declare const __CHARGY_PACKAGE_METADATA__: unknown;
 declare const __CHARGY_ALLOW_INSECURE_TRANSPORTS__: boolean;
 declare const __CHARGY_ALLOW_PRIVATE_NETWORK_TRANSPORTS__: boolean;
 declare const __CHARGY_STANDIN_VERIFICATION_SERVICE__: boolean;
+declare const __CHARGY_COMMIT__: string | null;
+declare const __CHARGY_GUI_VERSION__: string | null;

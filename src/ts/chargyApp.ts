@@ -164,6 +164,7 @@ import {
     formatSHA512Groups,
     hashesMatch
 }                                      from './applicationIntegrity';
+import { currentApplicationIdentity }  from './applicationIdentity';
 import {
     formatDuration,
     formatTimeOfDay
@@ -173,15 +174,20 @@ import {
     type VerificationReportKind
 }                                      from './verificationReportFiles';
 import {
+    createVerificationReport,
     openVerificationReport,
-    renderVerificationReport
+    renderVerificationReport,
+    type VerificationReportOrigin
 }                                      from './verificationReportPanel';
 import { standInServiceConfig }        from './standInVerificationService';
 import type {
     IVerificationServiceConfig,
     IVerificationServiceResult,
+    ReviewExport,
+    ReviewReplayOptions,
     VerificationReview
 }                                      from '@open-charging-cloud/chargy-gui';
+import { captureVerificationInputs }   from '@open-charging-cloud/chargy-gui';
 // import {
 //     normalizePublicKeys,
 //     tryParseStandalonePublicKeys
@@ -733,6 +739,7 @@ export class ChargyApp {
     private readonly backButton:                         HTMLButtonElement;
     private readonly exportButtonDiv:                    HTMLDivElement;
     private readonly exportButton:                       HTMLButtonElement;
+    private readonly verificationReportButton:           HTMLButtonElement;
     private readonly fileInputButton:                    HTMLButtonElement;
     private readonly fileInput:                          HTMLInputElement;
     private readonly qrScanButton:                       HTMLButtonElement;
@@ -811,7 +818,16 @@ export class ChargyApp {
      */
     private          currentVerificationReport:          { review:         VerificationReview;
                                                            kind:           VerificationReportKind;
+                                                           origin:         VerificationReportOrigin;
                                                            serviceResult:  IVerificationServiceResult | null } | null = null;
+
+    /**
+     * Copies of exactly the bytes that were handed to the verification, taken before anything
+     * parsed, expanded or merged them. Only these can be packaged into a report, so a run
+     * whose inputs could not be captured - one with a file that failed to load, or more than
+     * 50 MiB of them - offers no report instead of one over something else.
+     */
+    private          capturedVerificationInputs:         chargyInterfaces.IFileInfo[]                           | null   = null;
 
 
     private          liveLinkRefreshTimer:               ReturnType<typeof setTimeout>                          | null   = null;
@@ -1039,6 +1055,7 @@ export class ChargyApp {
 
         this.exportButtonDiv                          = document.getElementById('exportButtonDiv')                          as HTMLDivElement;
         this.exportButton                             = this.exportButtonDiv.   querySelector("#exportButton")              as HTMLButtonElement;
+        this.verificationReportButton                 = this.exportButtonDiv.   querySelector("#verificationReportButton")  as HTMLButtonElement;
 
         //#endregion
 
@@ -1436,6 +1453,7 @@ export class ChargyApp {
             this.hideVerificationReport();
             this.inputButtonsDiv.style.display           = "none";
             this.exportButtonDiv.style.display           = "none";
+            this.capturedVerificationInputs              = null;
             this.fileInput.value                         = "";
             this.detailedInfosDiv.replaceChildren();
             this.currentChargeTransparencyRecord         = null;
@@ -1504,6 +1522,15 @@ export class ChargyApp {
                 alert(`${this.chargy.GetLocalizedMessage("exportFailed")}${message}`);
             }
 
+        }
+
+        //#endregion
+
+
+        //#region Handle the 'create verification report'-button
+
+        this.verificationReportButton.onclick = (): void => {
+            void this.createAndShowVerificationReport();
         }
 
         //#endregion
@@ -3272,6 +3299,45 @@ export class ChargyApp {
                                    kind: VerificationReportKind): void
     {
 
+        this.prepareVerificationReportScreen();
+
+        try {
+
+            if (file.data === undefined)
+                throw new Error("The report could not be read");
+
+            this.currentVerificationReport = {
+                review:        openVerificationReport(new Uint8Array(file.data)),
+                kind:          kind,
+                origin:        'opened',
+                serviceResult: null
+            };
+
+            this.renderCurrentVerificationReport();
+
+        }
+        catch (exception) {
+
+            this.hideVerificationReport();
+
+            this.doGlobalError({
+                status:    chargyInterfaces.SessionVerificationResult.InvalidSessionFormat,
+                message:   this.chargy.GetMultilanguageText("verificationReportUnreadable"),
+                certainty: 0,
+                exception: exception
+            });
+
+        }
+
+    }
+
+    /**
+     * The report replaces the whole screen, whether it was opened or just created: it is a
+     * statement about the input files as a whole, not a part of the session view.
+     */
+    private prepareVerificationReportScreen(): void
+    {
+
         ++this.inputDetectionGeneration;
         this.clearRenderedChargeData(true);
 
@@ -3296,16 +3362,72 @@ export class ChargyApp {
         this.exportButtonDiv.style.display           = "none";
         this.errorTextDiv.style.display              = "none";
 
+        // Spent: whatever report is about to be shown is the one these bytes produced, or one
+        // that was opened and has its own. Either way nothing here may be packaged again.
+        this.capturedVerificationInputs              = null;
+
         this.hideVerificationReport();
+
+    }
+
+    //#endregion
+
+    //#region Creating a verification report
+
+    /** Owned copies, or null where the inputs cannot be packaged at all. */
+    private captureInputsForReport(inputs: readonly chargyInterfaces.IFileInfo[]): chargyInterfaces.IFileInfo[] | null
+    {
+
+        try {
+            return captureVerificationInputs(inputs);
+        }
+        catch {
+            // A file that failed to load, none at all, or more than Core packages. Nothing to
+            // report here: the application says so by offering no report, and the check of the
+            // files themselves is unaffected.
+            return null;
+        }
+
+    }
+
+    /**
+     * Creates a verification report over the files that were checked and shows it.
+     *
+     * The report is a fresh offline run of Core over copies of exactly those bytes, not a
+     * recording of the screen: it states what the files alone show, without the live link,
+     * the resolved URLs or any other source the session view may have used. It carries the
+     * identity of this build, which is what lets someone else obtain the same release and
+     * arrive at the same report.
+     */
+    private async createAndShowVerificationReport(): Promise<void>
+    {
+
+        const inputs = this.capturedVerificationInputs;
+
+        if (inputs === null)
+            return;
 
         try {
 
-            if (file.data === undefined)
-                throw new Error("The report could not be read");
+            const identity = await currentApplicationIdentity(
+                                 document,
+                                 window.location.href,
+                                 this.applicationIdentityName,
+                                 this.appVersion,
+                                 window.navigator.userAgent,
+                                 window.location.origin
+                             );
+
+            const review = await createVerificationReport(inputs, identity, {
+                               validationRules: this.chargy.validationRules
+                           });
+
+            this.prepareVerificationReportScreen();
 
             this.currentVerificationReport = {
-                review:        openVerificationReport(new Uint8Array(file.data)),
-                kind:          kind,
+                review:        review,
+                kind:          'vep',
+                origin:        'created',
                 serviceResult: null
             };
 
@@ -3314,18 +3436,23 @@ export class ChargyApp {
         }
         catch (exception) {
 
-            this.hideVerificationReport();
-
-            this.doGlobalError({
-                status:    chargyInterfaces.SessionVerificationResult.InvalidSessionFormat,
-                message:   this.chargy.GetMultilanguageText("verificationReportUnreadable"),
-                certainty: 0,
-                exception: exception
-            });
+            const message = exception instanceof Error ? exception.message : String(exception);
+            alert(`${this.chargy.GetLocalizedMessage("createVerificationReportFailed")}${message}`);
 
         }
 
     }
+
+    /**
+     * How this release names itself in a report. A service matches name and version against
+     * the releases it knows, so this is a constant of the application, not of the deployment:
+     * which edition and which host served it is said by the artifact digests and the origin.
+     */
+    private readonly applicationIdentityName: string = "ChargyWebApp";
+
+    //#endregion
+
+    //#region Showing the opened or created report
 
     /**
      * The verification service this build carries: in a development build the stand-in and
@@ -3351,6 +3478,19 @@ export class ChargyApp {
             renderVerificationReport(current.review, document, {
                 language:        this.UILanguage,
                 kind:            current.kind,
+                origin:          current.origin,
+                // Only a report this application just produced is described; what an opened
+                // one is, the report itself says, and this application cannot add to it.
+                note:            current.origin === 'created'
+                                     ? this.chargy.GetLocalizedMessage("verificationReportCreatedNote")
+                                     : null,
+                onExport:        (file: ReviewExport): void => { this.saveVerificationReportFile(file); },
+                // Asked anew on every click, and never from the archive: the application
+                // replays with the rules it verifies with itself, and with nothing else.
+                replayOptions:   (): ReviewReplayOptions => ({
+                                     trust:        { allowUnsigned: true },
+                                     verification: { validationRules: this.chargy.validationRules }
+                                 }),
                 service:         this.verificationService,
                 serviceResult:   current.serviceResult,
                 // The answer is kept, never the HTML, so the language switch redraws it too.
@@ -3382,6 +3522,35 @@ export class ChargyApp {
         this.currentVerificationReport                 = null;
         this.verificationReportScreenDiv.style.display = "none";
         this.verificationReportScreenDiv.replaceChildren();
+    }
+
+    /**
+     * Saves one export of the shown report. Bytes, not text: a package is a ZIP and the mcbor
+     * report is binary, so both go through a Blob with the media type Core states for them.
+     */
+    private saveVerificationReportFile(file: ReviewExport): void
+    {
+
+        try {
+
+            const blob = new Blob([ file.data ], { type: file.mediaType });
+            const url  = URL.createObjectURL(blob);
+
+            const link    = document.createElement("a");
+            link.href     = url;
+            link.download = file.name;
+            link.click();
+
+            URL.revokeObjectURL(url);
+
+        }
+        catch (exception) {
+
+            const message = exception instanceof Error ? exception.message : String(exception);
+            alert(`${this.chargy.GetLocalizedMessage("verificationReportSaveFailed")}${message}`);
+
+        }
+
     }
 
     //#endregion
@@ -3605,23 +3774,21 @@ export class ChargyApp {
         let result:DetectionResult;
         const poiEvidence = readSessionPOIEvidence(FileInfos);
 
+        const inputs: Array<chargyInterfaces.IFileInfo> =
+                  typeof FileInfos === 'string'
+                      ? [ { name: "clipboard", data: new TextEncoder().encode(FileInfos) } ]
+                      : chargyInterfaces.isIFileInfo(FileInfos)
+                            ? [ FileInfos ]
+                            : FileInfos;
+
+        // Owned copies of the input bytes, taken here because this is the last moment they
+        // are untouched: everything after this parses, expands archives and merges sessions.
+        // A set that cannot be captured whole simply yields no report, see the field.
+        this.capturedVerificationInputs = this.captureInputsForReport(inputs);
+
         try
         {
-
-            if (typeof FileInfos === 'string')
-                result = await this.chargy.DetectAndConvertContentFormat(
-                                   [{
-                                       name:  "clipboard",
-                                       data:  new TextEncoder().encode(FileInfos)
-                                   }]
-                               );
-
-            else if (chargyInterfaces.isIFileInfo(FileInfos))
-                result = await this.chargy.DetectAndConvertContentFormat([ FileInfos ]);
-
-            else
-                result = await this.chargy.DetectAndConvertContentFormat(FileInfos);
-
+            result = await this.chargy.DetectAndConvertContentFormat(inputs);
         }
         catch (exception)
         {
@@ -5718,6 +5885,10 @@ export class ChargyApp {
         this.hideVerificationReport();
         this.inputButtonsDiv.style.display           = "flex";
         this.exportButtonDiv.style.display           = "flex";
+        // Only where the input bytes were captured whole can a report be made of them.
+        this.verificationReportButton.style.display  = this.capturedVerificationInputs !== null
+                                                           ? "inline-block"
+                                                           : "none";
 
         //#endregion
 

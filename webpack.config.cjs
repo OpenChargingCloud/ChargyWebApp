@@ -109,6 +109,22 @@ const chargyCorePackage      = packageLock.packages?.[`node_modules/${chargyCore
                             ?? packageLock.packages?.[`node_modules/${chargyGuiPackageName}/node_modules/${chargyCorePackageName}`];
 const chargyCoreSHA512       = extractSHA512Hex(chargyCorePackage?.integrity);
 
+// What a verification report says about the build that produced it. Both are claims of this
+// build, so both are taken from what is really installed or really passed in, never guessed:
+// the chargy-gui version from the package that is actually bundled - package.json only names
+// a range - and the commit from the environment of the build, because nothing in the sources
+// can know it. A build that was not told a commit states none; see src/ts/applicationIdentity.ts.
+const chargyGuiVersion       = (() => {
+  try { return require(`${chargyGuiPackageName}/package.json`).version ?? null; }
+  catch { return null; }
+})();
+
+const rawCommit              = process.env.CHARGY_COMMIT?.trim().toLowerCase() ?? '';
+const buildCommit            = /^[0-9a-f]{40}$|^[0-9a-f]{64}$/.test(rawCommit) ? rawCommit : null;
+
+if (rawCommit !== '' && buildCommit === null)
+  console.warn(`CHARGY_COMMIT is not a full commit hash and is ignored: ${rawCommit}`);
+
 const pickVersionMap = (source, names) =>
   Object.fromEntries(
     names
@@ -277,6 +293,8 @@ module.exports = {
       __CHARGY_GUI_SHA512__:                       JSON.stringify(chargyGuiSHA512),
       __CHARGY_CORE_SHA512__:                      JSON.stringify(chargyCoreSHA512),
       __CHARGY_PACKAGE_METADATA__:                 JSON.stringify(aboutPackageMetadata),
+      __CHARGY_COMMIT__:                           JSON.stringify(buildCommit),
+      __CHARGY_GUI_VERSION__:                      JSON.stringify(chargyGuiVersion),
       __CHARGY_ALLOW_INSECURE_TRANSPORTS__:        JSON.stringify(allowInsecureTransports),
       __CHARGY_ALLOW_PRIVATE_NETWORK_TRANSPORTS__: JSON.stringify(allowPrivateNetworkTransports),
       __CHARGY_STANDIN_VERIFICATION_SERVICE__:     JSON.stringify(standInVerificationService)

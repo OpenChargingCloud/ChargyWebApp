@@ -108,11 +108,13 @@
 
                         #exportButtonDiv {
 
-                            #exportButton {
+                            #exportButton,
+                            #verificationReportButton {
                                 color:            #aaaaaa;
                             }
 
-                            #exportButton:hover {
+                            #exportButton:hover,
+                            #verificationReportButton:hover {
                                 color:            #000000;
                             }
 

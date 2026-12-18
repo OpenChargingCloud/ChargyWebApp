@@ -1505,7 +1505,8 @@ body {
                             flex-direction:     row-reverse;
                             margin-right:       25px;
 
-                            #exportButton {
+                            #exportButton,
+                            #verificationReportButton {
 
                                 color:              #b6d8f1;
                                 background-color:   transparent;
@@ -1524,7 +1525,8 @@ body {
 
                             }
 
-                            #exportButton:hover {
+                            #exportButton:hover,
+                            #verificationReportButton:hover {
                                 color:              #519ad0;
                             }
 
@@ -3607,11 +3609,18 @@ body {
     .trustTransitionResult[data-state="valid"] { background: #edf8e8; padding: 12px; margin-top: 10px; }
     .trustTransitionResult[data-state="invalid"] { background: #fff1f1; padding: 12px; margin-top: 10px; }
 }
-/* Verification report, read only. Signatures are listed per role; a signer whose own
-   findings differ is a refusal, not a confirmation, and is marked as such.
+/* Verification report: one this application created, or one read from a file. Signatures are
+   listed per role; a signer whose own findings differ is a refusal, not a confirmation, and
+   is marked as such.
    The panel sits in the left bar, which is narrow on a small window, so the label/value
    pairs stack by default and only take two columns where there is room. */
 .verificationReportPanel { min-width: 0; overflow-wrap: anywhere; }
+
+/* What the report is, in the host's own words, above everything the report itself says. */
+.verificationReportNote {
+    margin: 10px 0 0 0; padding: 10px 12px; border-left: 4px solid #c4d4df;
+    background: #f4f8fa; min-width: 0; overflow-wrap: anywhere;
+}
 .verificationReview, .verificationSubmission, .verificationServiceResult {
     margin: 10px 0; padding: 12px; border: 1px solid #c4d4df; border-radius: 4px;
     min-width: 0; overflow-wrap: anywhere;

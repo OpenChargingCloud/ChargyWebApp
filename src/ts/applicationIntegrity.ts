@@ -187,3 +187,114 @@ export function buildVersionInfoURL(versionsURL: string,
     return trimmedBase + "/" + encodeURIComponent(appVersion);
 
 }
+
+
+//#region Per-file digests of the served assets, for an application identity
+
+/**
+ * One delivered file of this build, as Core's `IApplicationArtifact` wants it: a relative
+ * path, the byte count and both digests. The combined SHA-512 above answers "is this the
+ * release it claims to be"; these answer "which files is that, one by one", which is what
+ * someone rebuilding the release compares against.
+ */
+export interface ApplicationArtifactDigests {
+    readonly path:   string;
+    readonly bytes:  number;
+    readonly sha256: string;
+    readonly sha512: string;
+}
+
+/**
+ * The path of an asset relative to the page that loaded it, which is the only form Core
+ * accepts: no leading slash, forward slashes, and no empty, `.` or `..` segment. The origin
+ * is a field of its own in the identity, and a deployment under a sub-path keeps the same
+ * relative paths as one at the root, so two deployments of one release stay comparable.
+ */
+export function applicationArtifactPath(assetURL: string,
+                                        pageHref: string): string {
+
+    const pageURL  = new URL(pageHref);
+    const baseDir  = new URL("./", pageURL).pathname;
+    const assetPath = new URL(assetURL, pageURL).pathname;
+
+    const relative = assetPath.startsWith(baseDir)
+                         ? assetPath.slice(baseDir.length)
+                         : assetPath.replace(/^\/+/, "");
+
+    // Core rejects such a path when the package is created. Failing here says which asset
+    // is at fault, instead of letting a whole report fail with a path out of context.
+    if (relative === "" || relative.split("/").some(segment => segment === "" || segment === "." || segment === ".."))
+        throw new Error(`Application asset ${assetURL} has no usable relative path below ${pageHref}`);
+
+    return relative;
+
+}
+
+function hexOf(digest: ArrayBuffer): string {
+    return bytesToHex(new Uint8Array(digest));
+}
+
+/**
+ * Fetches every active asset once and digests it twice. Caching follows the rule of the
+ * combined hash above: a content-hashed bundle may come from the immutable browser cache,
+ * an unhashed entry file is always revalidated.
+ */
+export async function fetchApplicationArtifacts(assetURLs: readonly string[],
+                                                pageHref: string,
+                                                fetchImpl: typeof fetch = fetch): Promise<ApplicationArtifactDigests[]> {
+
+    if (assetURLs.length === 0)
+        throw new Error("No application assets available for an application identity");
+
+    return Promise.all(assetURLs.map(async assetURL => {
+
+        const path     = applicationArtifactPath(assetURL, pageHref);
+        const response = await fetchImpl(assetURL, {
+            cache:       isContentHashedAsset(assetURL) ? "default" : "no-cache",
+            credentials: "same-origin"
+        });
+
+        if (!response.ok)
+            throw new Error(`Failed to fetch application asset ${assetURL}: HTTP ${response.status}`);
+
+        const bytes = await response.arrayBuffer();
+
+        return {
+            path,
+            bytes:  bytes.byteLength,
+            sha256: hexOf(await crypto.subtle.digest("SHA-256", bytes)),
+            sha512: hexOf(await crypto.subtle.digest("SHA-512", bytes))
+        };
+
+    }));
+
+}
+
+function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
+
+    const bytes = new Uint8Array(new ArrayBuffer(hex.length / 2));
+
+    for (let index = 0; index < bytes.length; index++)
+        bytes[index] = Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16);
+
+    return bytes;
+
+}
+
+/**
+ * The same value `computeApplicationSHA512` returns, derived from the per-file digests
+ * instead of from the files. Both are in the identity of a report, so a test compares them:
+ * were they ever to drift apart, the report would state one build and the version check
+ * another, and nothing in the running application would say which.
+ */
+export async function combinedSHA512OfArtifacts(artifacts: readonly ApplicationArtifactDigests[]): Promise<string> {
+
+    const combined = concatenateDigestBuffers(
+                         artifacts.map(artifact => hexToBytes(artifact.sha512).buffer)
+                     );
+
+    return bytesToHex(new Uint8Array(await crypto.subtle.digest("SHA-512", combined)));
+
+}
+
+//#endregion

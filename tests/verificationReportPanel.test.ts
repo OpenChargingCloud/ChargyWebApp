@@ -4,11 +4,15 @@ import { DOMImplementation } from "@oozcitak/dom";
 import {
     longTermKeyId,
     submitForEndorsement,
+    type IApplicationIdentityInput,
+    type IFileInfo,
     type IVerificationServiceConfig,
     type IVerificationServiceResult,
+    type ReviewExport,
     type ServiceResponse
 } from "@open-charging-cloud/chargy-gui";
 import {
+    createVerificationReport,
     openVerificationReport,
     renderVerificationReport
 } from "../src/ts/verificationReportPanel";
@@ -28,8 +32,39 @@ const bytesOf = (name: string): Uint8Array => Uint8Array.from(readFileSync(new U
 const expected = JSON.parse(readFileSync(new URL("expected.json", folder), "utf8")) as
     Record<string, { readonly endorsements?: readonly { readonly differences?: readonly string[] }[] }>;
 
+/** A charge transparency record as the application loads it, with its original bytes. */
+function loadedFile(): IFileInfo {
+    const name = "chargeIT-Testdata-02.chargy";
+    return {
+        name,
+        path: "file://" + name,
+        type: "application/json",
+        data: Uint8Array.from(readFileSync(new URL("../chargeIT/" + name, folder)))
+    };
+}
+
+/** What the application says about itself; the real one is built from the running page. */
+const testIdentity: IApplicationIdentityInput = {
+    application: { name: "ChargyWebApp", version: "1.6.0", commit: null },
+    components:  [ { name: "@open-charging-cloud/chargy-gui", version: "0.8.1" } ],
+    artifacts:   [ { path:   "index.html",
+                     bytes:  18,
+                     sha256: "03177744232ae062e284caf9ef78e6b5816c6e64786a6d010879e4d1c70d30c1",
+                     sha512: "f".repeat(128) } ],
+    runtime:     { kind: "browser", description: "Mozilla/5.0 (probe)" },
+    origin:      "https://chargy.charging.cloud"
+};
+
+const createdAt = new Date("2026-12-18T09:00:00.000Z");
+
 function createDoc(): Document {
     return new DOMImplementation().createHTMLDocument("ChargyWebApp verification report") as unknown as Document;
+}
+
+function actionButtons(root: HTMLElement): string[] {
+    return Array.from(root.getElementsByTagName("button"))
+                .map(button => button.getAttribute("data-action"))
+                .filter((name): name is string => name !== null);
 }
 
 function signatureRows(root: HTMLElement): HTMLElement[] {
@@ -86,7 +121,7 @@ describe("verificationReportPanel", () => {
         expect(review.manifestSignature).toBe("unsigned");
         expect(review.application?.application.name).toBe("ChargyWebApp");
 
-        const root = renderVerificationReport(review, createDoc(), { language: "de", kind: "vep" });
+        const root = renderVerificationReport(review, createDoc(), { language: "de", kind: "vep", origin: "opened" });
 
         expect(root.getAttribute("data-report-kind")).toBe("vep");
         expect(root.getElementsByTagName("section")[0]?.getAttribute("class")).toBe("verificationReview");
@@ -101,7 +136,7 @@ describe("verificationReportPanel", () => {
         const review = openVerificationReport(bytesOf("step2-endorsed.vepl"));
         expect(review.hasChain).toBe(true);
 
-        const root = renderVerificationReport(review, createDoc(), { language: "en", kind: "vepl" });
+        const root = renderVerificationReport(review, createDoc(), { language: "en", kind: "vepl", origin: "opened" });
         const rows = signatureRows(root);
 
         expect(rows).toHaveLength(1);
@@ -115,7 +150,7 @@ describe("verificationReportPanel", () => {
     test("shows a signed refusal as a refusal, with the differences recomputed here", () => {
 
         const review = openVerificationReport(bytesOf("step2-refused.vepl"));
-        const root = renderVerificationReport(review, createDoc(), { language: "de", kind: "vepl" });
+        const root = renderVerificationReport(review, createDoc(), { language: "de", kind: "vepl", origin: "opened" });
         const row = signatureRows(root)[0];
 
         expect(row?.getAttribute("data-signature")).toBe("unchecked");
@@ -131,8 +166,8 @@ describe("verificationReportPanel", () => {
 
         const review = openVerificationReport(bytesOf("step2-endorsed.vepl"));
 
-        const german  = renderVerificationReport(review, createDoc(), { language: "de", kind: "vepl" });
-        const english = renderVerificationReport(review, createDoc(), { language: "en", kind: "vepl" });
+        const german  = renderVerificationReport(review, createDoc(), { language: "de", kind: "vepl", origin: "opened" });
+        const english = renderVerificationReport(review, createDoc(), { language: "en", kind: "vepl", origin: "opened" });
 
         expect(german.textContent).toContain("Prüfbericht");
         expect(german.textContent).toContain("Prüfdienst");
@@ -146,7 +181,7 @@ describe("verificationReportPanel", () => {
     test("names the algorithm in the digest, never in the label", () => {
 
         const review = openVerificationReport(bytesOf("step1-export.vep"));
-        const root = renderVerificationReport(review, createDoc(), { language: "de", kind: "vep" });
+        const root = renderVerificationReport(review, createDoc(), { language: "de", kind: "vep", origin: "opened" });
 
         for (const label of Array.from(root.getElementsByTagName("dt")))
             expect(label.textContent).not.toMatch(/SHA-\d/u);
@@ -162,7 +197,7 @@ describe("verificationReportPanel", () => {
     test("without a service there is no notice at all, and nothing could be sent", () => {
 
         const review = openVerificationReport(bytesOf("step1-export.vep"));
-        const root = renderVerificationReport(review, createDoc(), { language: "de", kind: "vep" });
+        const root = renderVerificationReport(review, createDoc(), { language: "de", kind: "vep", origin: "opened" });
 
         expect(sectionOf(root, "submissionNotice")).toBeUndefined();
         expect(sectionOf(root, "serviceResult")).toBeUndefined();
@@ -175,7 +210,7 @@ describe("verificationReportPanel", () => {
 
             const service = standInService();
             const review = openVerificationReport(bytesOf("step1-export.vep"));
-            const root = renderVerificationReport(review, createDoc(), { language: "de", kind: "vep", service });
+            const root = renderVerificationReport(review, createDoc(), { language: "de", kind: "vep", origin: "opened", service });
             const notice = sectionOf(root, "submissionNotice");
 
             expect(notice?.textContent).toContain("Das vollständige Prüfpaket");
@@ -207,7 +242,7 @@ describe("verificationReportPanel", () => {
             expect(result.timeError).toBeNull();
 
             const root = renderVerificationReport(review, createDoc(),
-                                                  { language: "de", kind: "vep", service, serviceResult: result });
+                                                  { language: "de", kind: "vep", origin: "opened", service, serviceResult: result });
             const answer = sectionOf(root, "serviceResult");
 
             expect(answer?.getAttribute("data-signed")).toBe("yes");
@@ -231,7 +266,7 @@ describe("verificationReportPanel", () => {
             expect(result.report).not.toBeNull();
             expect(result.differences.length).toBeGreaterThan(0);
 
-            const root = renderVerificationReport(review, createDoc(), { language: "de", kind: "vep",
+            const root = renderVerificationReport(review, createDoc(), { language: "de", kind: "vep", origin: "opened",
                                                                         service: standInService(), serviceResult: result });
             const answer = sectionOf(root, "serviceResult");
 
@@ -254,7 +289,7 @@ describe("verificationReportPanel", () => {
             expect(result.reason).toMatch(/already carries a time round/u);
 
             const root = renderVerificationReport(review, createDoc(),
-                                                  { language: "en", kind: "vepl", service: standInService(),
+                                                  { language: "en", kind: "vepl", origin: "opened", service: standInService(),
                                                     serviceResult: result });
             const answer = sectionOf(root, "serviceResult");
 
@@ -291,9 +326,9 @@ describe("verificationReportPanel", () => {
             const result = await submitForEndorsement(review, service);
 
             const german  = renderVerificationReport(review, createDoc(),
-                                                     { language: "de", kind: "vep", service, serviceResult: result });
+                                                     { language: "de", kind: "vep", origin: "opened", service, serviceResult: result });
             const english = renderVerificationReport(review, createDoc(),
-                                                     { language: "en", kind: "vep", service, serviceResult: result });
+                                                     { language: "en", kind: "vep", origin: "opened", service, serviceResult: result });
 
             expect(german.textContent).toContain("Vom Prüfdienst signiert");
             expect(english.textContent).toContain("Signed by the verification service");
@@ -302,5 +337,148 @@ describe("verificationReportPanel", () => {
         });
 
     });
+
+
+    //#region Creating a report over the files that were checked
+
+    describe("created reports", () => {
+
+        test("packages a fresh run over the loaded bytes, with this application's identity", async () => {
+
+            const review = await createVerificationReport([ loadedFile() ], testIdentity, { createdAt });
+
+            expect(review.hasPackage).toBe(true);
+            expect(review.hasChain).toBe(false);
+            // A web application holds no key that identifies its operator, so nothing here is
+            // signed - not the manifest and not the report.
+            expect(review.manifestSignature).toBe("unsigned");
+            expect(review.reportSignature).toBe("unsigned");
+            expect(review.report.createdAt).toBe("2026-12-18T09:00:00.000Z");
+
+            expect(review.application?.application).toEqual({ name: "ChargyWebApp", version: "1.6.0", commit: null });
+            expect(review.application?.components.map(component => component.name)).toContain("@open-charging-cloud/chargy-core");
+            expect(review.application?.artifacts.map(artifact => artifact.path)).toEqual([ "index.html" ]);
+            expect(review.application?.origin).toBe("https://chargy.charging.cloud");
+
+        });
+
+        test("the exported package reproduces from the archived files alone", async () => {
+
+            const created = await createVerificationReport([ loadedFile() ], testIdentity, { createdAt });
+            const exported = created.exportFile("vep");
+
+            expect(exported.name).toBe("verification.vep");
+            expect(exported.mediaType).toBe("application/zip");
+
+            // What someone else does with the file: open it and run the verification again,
+            // with their own settings rather than the pin the archive carries.
+            const opened = openVerificationReport(exported.data);
+            const replay = await opened.replay({ trust: { allowUnsigned: true }, verification: {} });
+
+            expect(replay.reproduced).toBe(true);
+            expect(replay.reportMatches).toBe(true);
+            expect(replay.policyMatches).toBe(true);
+            expect(replay.findingsMatch).toBe(true);
+            expect(replay.differences).toEqual([]);
+            expect(opened.packageSha512).toBe(created.packageSha512);
+
+        });
+
+        test("a dated report still reproduces, so the date costs nothing", async () => {
+
+            const created = await createVerificationReport([ loadedFile() ], testIdentity, { createdAt });
+            const later   = await createVerificationReport([ loadedFile() ], testIdentity,
+                                                           { createdAt: new Date("2027-01-01T00:00:00.000Z") });
+
+            // Two runs over the same bytes differ only in the date they state.
+            expect(created.packageSha512).not.toBe(later.packageSha512);
+            expect(created.differencesFrom(later.report).differences).toEqual([ "/createdAt" ]);
+
+            const replay = await openVerificationReport(later.exportFile("vep").data)
+                               .replay({ trust: { allowUnsigned: true }, verification: {} });
+            expect(replay.reportMatches).toBe(true);
+
+        });
+
+        test("says what a created report is, and offers saving and replaying it", async () => {
+
+            const review  = await createVerificationReport([ loadedFile() ], testIdentity, { createdAt });
+            const saved: ReviewExport[] = [];
+
+            const root = renderVerificationReport(review, createDoc(), {
+                             language: "de",
+                             kind:     "vep",
+                             origin:   "created",
+                             note:     "Dieser Prüfbericht ist von niemandem signiert.",
+                             onExport: (file): void => { saved.push(file); },
+                             replayOptions: () => ({ trust: { allowUnsigned: true }, verification: {} })
+                         });
+
+            expect(root.getAttribute("data-report-origin")).toBe("created");
+            expect(root.getElementsByTagName("p")[0]?.getAttribute("class")).toBe("verificationReportNote");
+            expect(root.textContent).toContain("von niemandem signiert");
+
+            // No chain yet, so no VEPL to save; the replay is offered because there is a package.
+            expect(actionButtons(root)).toEqual([ "report", "mcbor", "decisions", "vep", "replay" ]);
+
+        });
+
+        test("an opened report gets no note of this application's own", () => {
+
+            const root = renderVerificationReport(openVerificationReport(bytesOf("step1-export.vep")), createDoc(),
+                                                  { language: "de", kind: "vep", origin: "opened" });
+
+            expect(root.getAttribute("data-report-origin")).toBe("opened");
+            expect(root.getElementsByTagName("p")[0]?.getAttribute("class")).not.toBe("verificationReportNote");
+            // Without onExport nothing can be saved, and the view offers nothing it cannot do.
+            expect(actionButtons(root)).toEqual([]);
+
+        });
+
+        test("a created report goes to the verification service and comes back signed", async () => {
+
+            const review  = await createVerificationReport([ loadedFile() ], testIdentity, { createdAt });
+            const service = standInService();
+            const answer  = await submitForEndorsement(review, service);
+
+            expect(answer.outcome).toBe("endorsed");
+            expect(answer.signature).toBe("verified");
+            expect(answer.samePackage).toBe(true);
+            // The service replayed and found the same, so there is nothing to differ about.
+            expect(answer.differences).toEqual([]);
+            expect(answer.report).not.toBeNull();
+            expect(answer.signedBy).toBe(longTermKeyId(standInServiceKey()));
+
+            // The signed chain is what can now be saved, and the view says so.
+            const root = renderVerificationReport(review, createDoc(), {
+                             language:      "de",
+                             kind:          "vep",
+                             origin:        "created",
+                             service,
+                             serviceResult: answer,
+                             onExport:      (): void => { /* only the offer is asserted */ },
+                             replayOptions: () => ({ trust: { allowUnsigned: true }, verification: {} })
+                         });
+
+            expect(actionButtons(root)).toContain("vepl");
+            expect(signatureRows(root)[0]?.getAttribute("data-signature")).toBe("verified");
+
+        });
+
+        test("inputs that cannot be captured whole yield no report at all", async () => {
+
+            const failed: IFileInfo = { name: "broken.chargy", type: "application/json", error: "unreadable" };
+
+            await expect(createVerificationReport([ failed ], testIdentity, { createdAt }))
+                .rejects.toThrow(/original input bytes/);
+            await expect(createVerificationReport([], testIdentity, { createdAt }))
+                .rejects.toThrow(/input count/);
+
+        });
+
+    });
+
+    //#endregion
+
 
 });
