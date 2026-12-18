@@ -36,6 +36,14 @@ something else is shown as a refusal, with the differing paths recomputed locall
 report the signer stored in the chain. That follows from the signed claim, not from local
 trust.
 
+## The user interface language
+
+The report is drawn in the language the application is set to, and it is drawn again when
+that is switched: the opened report is kept, not the rendered HTML. Both languages come from
+the GUI, which carries reviewed German and English wording for this view, so the application
+adds no strings of its own beyond the two messages for a report that cannot be read or did
+not arrive alone.
+
 ## Checking it
 
 `tests/verificationReportPanel.test.ts` runs the read path against the flow fixtures of

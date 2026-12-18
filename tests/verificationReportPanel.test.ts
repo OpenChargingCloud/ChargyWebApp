@@ -80,6 +80,34 @@ describe("verificationReportPanel", () => {
 
     });
 
+    test("draws the same report in either language, so a switch can redraw it", () => {
+
+        const review = openVerificationReport(bytesOf("step2-endorsed.vepl"));
+
+        const german  = renderVerificationReport(review, createDoc(), { language: "de", kind: "vepl" });
+        const english = renderVerificationReport(review, createDoc(), { language: "en", kind: "vepl" });
+
+        expect(german.textContent).toContain("Prüfbericht");
+        expect(german.textContent).toContain("Prüfdienst");
+        expect(english.textContent).toContain("Verification report");
+        expect(english.textContent).toContain("Verification service");
+        expect(german.textContent).not.toContain("Verification report");
+        expect(english.textContent).not.toContain("Prüfbericht");
+
+    });
+
+    test("names the algorithm in the digest, never in the label", () => {
+
+        const review = openVerificationReport(bytesOf("step1-export.vep"));
+        const root = renderVerificationReport(review, createDoc(), { language: "de", kind: "vep" });
+
+        for (const label of Array.from(root.getElementsByTagName("dt")))
+            expect(label.textContent ?? "").not.toMatch(/SHA-\d/u);
+
+        expect(root.textContent).toContain("SHA-256:" + review.decisionLog.reportSha256);
+
+    });
+
     test("refuses a file that is not a report at all", () => {
         expect(() => openVerificationReport(Uint8Array.from([ 1, 2, 3, 4 ]))).toThrow();
     });

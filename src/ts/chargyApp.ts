@@ -176,6 +176,7 @@ import {
     openVerificationReport,
     renderVerificationReport
 }                                      from './verificationReportPanel';
+import type { VerificationReview }     from '@open-charging-cloud/chargy-gui';
 // import {
 //     normalizePublicKeys,
 //     tryParseStandalonePublicKeys
@@ -799,6 +800,8 @@ export class ChargyApp {
     private          currentPublicKeyLookup:             publicKeyInfo.IPublicKeyLookup                         | null   = null;
     private          currentSimpleURL:                   simpleURL.IURL                                         | null   = null;
     private          currentGlobalError:                 chargyInterfaces.ISessionCryptoResult                  | null   = null;
+    /** The opened verification report, kept so a language switch can draw it again. */
+    private          currentVerificationReport:          { review: VerificationReview; kind: VerificationReportKind } | null = null;
 
     private          liveLinkRefreshTimer:               ReturnType<typeof setTimeout>                          | null   = null;
     private          liveLinkRefreshGeneration:          number                                                          = 0;
@@ -1216,8 +1219,7 @@ export class ChargyApp {
             this.imprintScreenDiv.style.display          = "none";
             this.chargingSessionScreenDiv.style.display  = "none";
             this.invalidDataSetsScreenDiv.style.display  = "none";
-            this.verificationReportScreenDiv.style.display = "none";
-            this.verificationReportScreenDiv.replaceChildren();
+            this.hideVerificationReport();
             this.inputButtonsDiv.style.display           = "block";
             this.exportButtonDiv.style.display           = "none";
         }
@@ -1238,8 +1240,7 @@ export class ChargyApp {
             this.imprintScreenDiv.style.display          = "none";
             this.chargingSessionScreenDiv.style.display  = "none";
             this.invalidDataSetsScreenDiv.style.display  = "none";
-            this.verificationReportScreenDiv.style.display = "none";
-            this.verificationReportScreenDiv.replaceChildren();
+            this.hideVerificationReport();
             this.inputButtonsDiv.style.display           = "block";
             this.exportButtonDiv.style.display           = "none";
 
@@ -1302,8 +1303,7 @@ export class ChargyApp {
             this.imprintScreenDiv.style.display          = "none";
             this.chargingSessionScreenDiv.style.display  = "none";
             this.invalidDataSetsScreenDiv.style.display  = "none";
-            this.verificationReportScreenDiv.style.display = "none";
-            this.verificationReportScreenDiv.replaceChildren();
+            this.hideVerificationReport();
             this.inputButtonsDiv.style.display           = "block";
             this.exportButtonDiv.style.display           = "none";
 
@@ -1422,8 +1422,7 @@ export class ChargyApp {
             this.imprintScreenDiv.style.display          = "none";
             this.chargingSessionScreenDiv.style.display  = "none";
             this.invalidDataSetsScreenDiv.style.display  = "none";
-            this.verificationReportScreenDiv.style.display = "none";
-            this.verificationReportScreenDiv.replaceChildren();
+            this.hideVerificationReport();
             this.inputButtonsDiv.style.display           = "none";
             this.exportButtonDiv.style.display           = "none";
             this.fileInput.value                         = "";
@@ -1935,6 +1934,13 @@ export class ChargyApp {
             this.refreshTrustedOriginsList();
         }
 
+        if (this.currentVerificationReport != null &&
+            this.verificationReportScreenDiv.style.display !== "none")
+        {
+            this.renderCurrentVerificationReport();
+            return;
+        }
+
         if (this.currentChargeTransparencyRecord != null &&
             this.chargingSessionScreenDiv.style.display !== "none")
         {
@@ -2409,8 +2415,7 @@ export class ChargyApp {
             this.imprintScreenDiv.style.display          = "block";
             this.chargingSessionScreenDiv.style.display  = "none";
             this.invalidDataSetsScreenDiv.style.display  = "none";
-            this.verificationReportScreenDiv.style.display = "none";
-            this.verificationReportScreenDiv.replaceChildren();
+            this.hideVerificationReport();
             this.inputButtonsDiv.style.display           = "block";
             this.exportButtonDiv.style.display           = "none";
         }
@@ -2528,8 +2533,7 @@ export class ChargyApp {
         this.chargingSessionScreenDiv.replaceChildren();
         this.invalidDataSetsScreenDiv.style.display  = "none";
         this.invalidDataSetsScreenDiv.innerText      = "";
-        this.verificationReportScreenDiv.style.display = "none";
-        this.verificationReportScreenDiv.replaceChildren();
+        this.hideVerificationReport();
         this.inputButtonsDiv.style.display           = "none";
         this.exportButtonDiv.style.display           = "none";
         this.errorTextDiv.style.display              = 'inline-block';
@@ -3281,28 +3285,24 @@ export class ChargyApp {
         this.exportButtonDiv.style.display           = "none";
         this.errorTextDiv.style.display              = "none";
 
-        this.verificationReportScreenDiv.replaceChildren();
+        this.hideVerificationReport();
 
         try {
 
             if (file.data === undefined)
                 throw new Error("The report could not be read");
 
-            const review = openVerificationReport(new Uint8Array(file.data));
+            this.currentVerificationReport = {
+                review: openVerificationReport(new Uint8Array(file.data)),
+                kind:   kind
+            };
 
-            this.verificationReportScreenDiv.appendChild(
-                renderVerificationReport(review, document, {
-                    language: this.UILanguage,
-                    kind:     kind
-                })
-            );
-
-            this.verificationReportScreenDiv.style.display = "block";
+            this.renderCurrentVerificationReport();
 
         }
         catch (exception) {
 
-            this.verificationReportScreenDiv.style.display = "none";
+            this.hideVerificationReport();
 
             this.doGlobalError({
                 status:    chargyInterfaces.SessionVerificationResult.InvalidSessionFormat,
@@ -3313,6 +3313,33 @@ export class ChargyApp {
 
         }
 
+    }
+
+    /** Draws the opened report in the current user interface language. */
+    private renderCurrentVerificationReport(): void
+    {
+
+        const current = this.currentVerificationReport;
+
+        if (current === null)
+            return;
+
+        this.verificationReportScreenDiv.replaceChildren(
+            renderVerificationReport(current.review, document, {
+                language: this.UILanguage,
+                kind:     current.kind
+            })
+        );
+
+        this.verificationReportScreenDiv.style.display = "block";
+
+    }
+
+    private hideVerificationReport(): void
+    {
+        this.currentVerificationReport                 = null;
+        this.verificationReportScreenDiv.style.display = "none";
+        this.verificationReportScreenDiv.replaceChildren();
     }
 
     //#endregion
@@ -3723,8 +3750,7 @@ export class ChargyApp {
         this.chargingSessionScreenDiv.innerText     = "";
         this.invalidDataSetsScreenDiv.style.display = "none";
         this.invalidDataSetsScreenDiv.innerText     = "";
-        this.verificationReportScreenDiv.style.display = "none";
-        this.verificationReportScreenDiv.replaceChildren();
+        this.hideVerificationReport();
         this.inputButtonsDiv.style.display          = "flex";
         this.exportButtonDiv.style.display          = "none";
 
@@ -3869,8 +3895,7 @@ export class ChargyApp {
         this.chargingSessionScreenDiv.innerText     = "";
         this.invalidDataSetsScreenDiv.style.display = "none";
         this.invalidDataSetsScreenDiv.innerText     = "";
-        this.verificationReportScreenDiv.style.display = "none";
-        this.verificationReportScreenDiv.replaceChildren();
+        this.hideVerificationReport();
         this.inputButtonsDiv.style.display          = "flex";
         this.exportButtonDiv.style.display          = "none";
 
@@ -3952,8 +3977,7 @@ export class ChargyApp {
         this.chargingSessionScreenDiv.innerText      = "";
         this.invalidDataSetsScreenDiv.style.display  = "none";
         this.invalidDataSetsScreenDiv.innerText      = "";
-        this.verificationReportScreenDiv.style.display = "none";
-        this.verificationReportScreenDiv.replaceChildren();
+        this.hideVerificationReport();
         this.inputButtonsDiv.style.display           = "flex";
         this.exportButtonDiv.style.display           = "none";
 
@@ -5649,8 +5673,7 @@ export class ChargyApp {
         this.chargingSessionScreenDiv.innerText      = "";
         this.invalidDataSetsScreenDiv.style.display  = "none";
         this.invalidDataSetsScreenDiv.innerText      = "";
-        this.verificationReportScreenDiv.style.display = "none";
-        this.verificationReportScreenDiv.replaceChildren();
+        this.hideVerificationReport();
         this.inputButtonsDiv.style.display           = "flex";
         this.exportButtonDiv.style.display           = "flex";
 
@@ -6513,8 +6536,7 @@ export class ChargyApp {
         {
 
             this.invalidDataSetsScreenDiv.style.display  = "flex";
-            this.verificationReportScreenDiv.style.display = "none";
-            this.verificationReportScreenDiv.replaceChildren();
+            this.hideVerificationReport();
 
             const headlineDiv       = this.invalidDataSetsScreenDiv.appendChild(document.createElement('div'));
             headlineDiv.id          = "description";
