@@ -236,13 +236,13 @@ test suite stayed green, because the copy and the installed build were both from
 state and agreed with each other. When that test fails, copy the fixtures again from
 ChargyCore.TS and regenerate `SOURCE.json`; do not edit either by hand.
 
-**Which Core this is, and why it is not in the lockfile.** chargy-core 0.25.0 is published,
-but this application does not depend on it directly: it reaches it through chargy-gui, and the
-chargy-gui this work needs is not released yet - the published 0.8.1 still asks for
-chargy-core `^0.23.0`. Until that release, both packages are put into `node_modules` by hand,
-chargy-core from the registry artifact and chargy-gui from a local `npm pack`, and
-`package.json` and the lockfile are deliberately left alone: a lockfile that named a local
-path would be a lie for everyone else who checks this out. `npm ci` therefore installs the
-*published* pair, and the fixture test above is what says so out loud instead of letting the
-mismatch pass as a mysterious parse error. ChargyGUI.TS, which does depend on chargy-core
-directly, has it from the registry as `^0.25.0` like any other dependency.
+**Which Core this is.** This application does not depend on chargy-core directly: it reaches
+it through chargy-gui. Since chargy-gui 0.9.0 both come from the registry like any other
+dependency, with chargy-core 0.27.0 in the lockfile, so `npm ci` installs exactly the pair the
+fixtures belong to.
+
+**Calibration certificates.** Since chargy-core 0.27.0 every calibration certificate (PTB DCC)
+a record names is checked, and such a session makes the report a v6. This application carries
+no laboratory keys, so a certificate can be intact and still is not trusted: the session reads
+"not evaluated", and what the certificate states about itself is shown as not authenticated.
+Records without certificates keep their report version.

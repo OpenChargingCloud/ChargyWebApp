@@ -1,7 +1,7 @@
 # Verification report flow fixtures
 
 Copied unchanged from ChargyCore.TS, `tests/fixtures/VerificationReportFlow/` at commit
-`f3664f7`, by way of ChargyGUI.TS, which carries the same files. They are licensed
+`87fa74f`, by way of ChargyGUI.TS, which carries the same files. They are licensed
 AGPL-3.0-only like their source.
 
 - `step1-export.vep` - a Verification Evidence Package as a web application creates it:
