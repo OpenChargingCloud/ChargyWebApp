@@ -68,6 +68,12 @@ export interface VerificationReportPanelOptions {
      */
     readonly note?: string | null;
 
+    /**
+     * The host's own texts by key. The report view uses them to explain finding codes, such as
+     * those of a calibration certificate; without a text only the code is shown.
+     */
+    readonly localize?: (key: string) => string;
+
     /** Saves an export. Without it the view offers no save buttons at all. */
     readonly onExport?: (file: ReviewExport) => void | Promise<void>;
 
@@ -172,6 +178,7 @@ export function renderVerificationReport(review: VerificationReview,
     const shown = answer?.review ?? review;
     panel.appendChild(renderVerificationReview(shown, doc, {
         language: options.language,
+        ...(options.localize !== undefined ? { localize: options.localize } : {}),
         ...(service === null
                 ? {}
                 : { endorsementTrust: (): ReviewEndorsementTrust => ({

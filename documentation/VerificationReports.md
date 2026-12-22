@@ -241,3 +241,9 @@ it through chargy-gui. Since chargy-gui 0.9.0, which asks for chargy-core `^0.27
 from the registry and the lockfile names them, so `npm ci` installs the build these fixtures
 were made with. The fixture test above still compares the two: a newer Core in the lockfile
 needs its fixtures copied again.
+
+**Calibration certificates.** Since chargy-core 0.27.0 every calibration certificate (PTB DCC)
+a record names is checked, and such a session makes the report a v6. This application carries
+no laboratory keys, so a certificate can be intact and still is not trusted: the session reads
+"not evaluated", and what the certificate states about itself is shown as not authenticated.
+Records without certificates keep their report version.

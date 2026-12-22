@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { DOMImplementation } from "@oozcitak/dom";
+import coreI18n from "@open-charging-cloud/chargy-gui/i18n.json";
 import {
     applicationBuildDigest,
     longTermKeyId,
@@ -47,7 +48,7 @@ function loadedFile(): IFileInfo {
 /** What the application says about itself; the real one is built from the running page. */
 const testIdentity: IApplicationIdentityInput = {
     application: { name: "ChargyWebApp", version: "1.6.0", commit: null },
-    components:  [ { name: "@open-charging-cloud/chargy-gui", version: "0.8.1" } ],
+    components:  [ { name: "@open-charging-cloud/chargy-gui", version: "0.9.0" } ],
     artifacts:   [ { path:   "index.html",
                      bytes:  18,
                      sha256: "03177744232ae062e284caf9ef78e6b5816c6e64786a6d010879e4d1c70d30c1",
@@ -374,15 +375,54 @@ describe("verificationReportPanel", () => {
             expect(review.application?.origin).toBe("https://chargy.charging.cloud");
 
             // Since chargy-core 0.24.1 one value pins all delivered files of a build, and the
-            // report view shows it. Asserted on the rendered text: this application reaches the
-            // view through an unreleased chargy-gui put into node_modules by hand, and an
-            // overlay left behind once already showed a field as "[object Object]" with every
-            // test still green.
+            // report view shows it. Asserted on the rendered text: a chargy-gui that did not fit
+            // its Core once already showed a field as "[object Object]" with every test still
+            // green.
             const digest = applicationBuildDigest(review.application?.artifacts ?? []);
             expect(digest).toMatch(/^SHA-512:[0-9a-f]{128}$/u);
             const root = renderVerificationReport(review, createDoc(),
                                                   { language: "de", kind: "vep", origin: "created" });
             expect(sectionOf(root, "application")?.textContent).toContain(digest);
+
+        });
+
+        // Core checks every calibration certificate a record names, whether or not laboratory
+        // keys are configured. This application configures none, so a certificate can be intact
+        // and still must not read as trusted.
+        test("shows the calibration certificates of a session as checked but not trusted", async () => {
+
+            const dcc   = new URL("../DCC/", folder);
+            const files = [ "session.json", "station-meter-dcc.xml", "ev-inlet-meter-dcc.xml" ].map((name): IFileInfo => ({
+                name,
+                path: "file://" + name,
+                type: name.endsWith(".xml") ? "application/xml" : "application/json",
+                data: Uint8Array.from(readFileSync(new URL(name, dcc)))
+            }));
+
+            const review = await createVerificationReport(files, testIdentity, { createdAt });
+            const texts  = coreI18n as Record<string, { readonly de?: string } | undefined>;
+            const root   = renderVerificationReport(review, createDoc(), {
+                               language: "de", kind: "vep", origin: "created",
+                               localize: key => texts[key]?.de ?? key
+                           });
+
+            const cards  = Array.from(root.getElementsByTagName("article"))
+                                .filter(card => card.getAttribute("class") === "dccMeterCard");
+            expect(cards).toHaveLength(2);
+            expect(new Set(cards.map(card => card.getAttribute("data-role")))).toEqual(new Set([ "station", "vehicle" ]));
+            for (const card of cards) {
+                expect(card.getAttribute("data-trusted")).toBe("false");
+                expect(card.getAttribute("data-content-basis")).toBe("unauthenticated");
+                const field = (name: string): string | null | undefined =>
+                    Array.from(card.getElementsByTagName("dd"))
+                         .find(entry => entry.getAttribute("data-field") === name)?.textContent;
+                expect(field("binding")).toBe("Entspricht dem angegebenen Digest");
+                expect(field("signature")).toBe("Unversehrt");
+                expect(field("signer")).toBe("Keine Laborschlüssel hinterlegt");
+            }
+
+            // The finding code comes with the explanation the host has for it.
+            expect(root.textContent).toContain("DCC_NO_TRUST_ANCHORS " + String(texts["DCC_NO_TRUST_ANCHORS"]?.de));
 
         });
 

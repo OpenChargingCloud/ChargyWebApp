@@ -2096,6 +2096,7 @@ export class ChargyApp {
                 (this.openSourceLibsDiv.querySelector("#fontAwesome")            as HTMLSpanElement).textContent = packageVersion("@fortawesome/fontawesome-free");
                 (this.openSourceLibsDiv.querySelector("#totp")                   as HTMLSpanElement).textContent = packageVersion("@open-charging-cloud/totp");
                 (this.openSourceLibsDiv.querySelector("#vanaheimrCOSE")          as HTMLSpanElement).textContent = packageVersion("@vanaheimr/cose");
+                (this.openSourceLibsDiv.querySelector("#vanaheimrDCC")           as HTMLSpanElement).textContent = packageVersion("@vanaheimr/dcc");
                 (this.openSourceLibsDiv.querySelector("#vanaheimrMetrologicalCBOR") as HTMLSpanElement).textContent = packageVersion("@vanaheimr/metrological-cbor");
                 (this.openSourceLibsDiv.querySelector("#nobleHashes")            as HTMLSpanElement).textContent = packageVersion("@noble/hashes");
                 (this.openSourceLibsDiv.querySelector("#uuid")                   as HTMLSpanElement).textContent = packageVersion("uuid");
@@ -3539,6 +3540,7 @@ export class ChargyApp {
         this.verificationReportScreenDiv.replaceChildren(
             renderVerificationReport(current.review, document, {
                 language:        this.UILanguage,
+                localize:        (key: string): string => this.chargy.GetLocalizedMessage(key),
                 kind:            current.kind,
                 origin:          current.origin,
                 // Only a report this application just produced is described; what an opened
