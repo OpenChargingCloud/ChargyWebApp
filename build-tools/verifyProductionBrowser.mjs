@@ -33,6 +33,7 @@ const { values } = parseArgs({
 const build = path.resolve(values['build-dir']);
 const pdfFixture = path.join(repo, 'tests/fixtures/SAFE/SAFE-Testdata-02_withXMLNamespace.pdf');
 const liveLinkPngFixture = path.join(repo, 'tests/fixtures/ChargeTransparencyLive/ChargeTransparencyLiveLink_2.png');
+const verificationReportFixture = path.join(repo, 'tests/fixtures/VerificationReportFlow/step1-export.vep');
 const packageJson = JSON.parse(await readFile(path.join(repo, 'package.json'), 'utf8'));
 
 const mime = {
@@ -341,8 +342,40 @@ try {
     assert.match(enCheck.sessionProductText, /Charging duration /);
     assert.ok(!enCheck.firstTimestampText.includes('Uhr'), `English timestamp should omit German Uhr: ${enCheck.firstTimestampText}`);
 
-    // 9. Binary QR-code PNG LiveLink: decodes without UTF-8 decode crash and hides .sessionPOI when no POI data is present
+    // 9. A created report covers none of its buttons with the back button, and back leads to the
+    //    record it was made from; a report opened from a file leads to the start screen
+    const backButtonOverlaps = () => page.evaluate(() => {
+        for (const element of document.querySelectorAll('#verifyframe, #leftbar, #input'))
+            element.scrollTop = element.scrollHeight;
+        const back = document.querySelector('#backButton').getBoundingClientRect();
+        return [...document.querySelectorAll('#verificationReportScreen button')]
+                   .map(button => ({ text: button.textContent, box: button.getBoundingClientRect() }))
+                   .filter(({ box }) => box.width > 0 && box.left < back.right && back.left < box.right &&
+                                        box.top < back.bottom && back.top < box.bottom)
+                   .map(({ text }) => text);
+    });
+    const recordBefore = await page.locator('#chargingSessions').innerText();
+    for (let round = 1; round <= 2; round++) {
+        await page.click('#verificationReportButton');
+        await page.locator('#verificationReportScreen button:visible').first().waitFor({ timeout: 15_000 });
+        assert.equal(await page.locator('#chargingSessionScreen').isVisible(), false);
+        assert.deepEqual(await backButtonOverlaps(), [], 'The back button must not cover a report button');
+        await page.click('#backButton');
+        await page.locator('#chargingSessions .chargingSession.activated').waitFor({ timeout: 5_000 });
+        assert.equal(await page.locator('#verificationReportScreen').isVisible(), false);
+        assert.equal(await page.locator('#inputInfos').isVisible(), false, 'Back from a created report must not lead to the start screen');
+        assert.equal(await page.locator('#chargingSessions').innerText(), recordBefore);
+        assert.ok(await page.locator('.measurementValueRows .measurementValue').count() > 0, 'The session details must be shown again');
+    }
     await page.click('#backButton');
+    assert.equal(await page.locator('#inputInfos').isVisible(), true, 'Back from the record leads to the start screen');
+    await page.setInputFiles('#fileInput', verificationReportFixture);
+    await page.locator('#verificationReportScreen button:visible').first().waitFor({ timeout: 15_000 });
+    assert.deepEqual(await backButtonOverlaps(), [], 'The back button must not cover a report button');
+    await page.click('#backButton');
+    assert.equal(await page.locator('#inputInfos').isVisible(), true, 'Back from an opened report leads to the start screen');
+
+    // 10. Binary QR-code PNG LiveLink: decodes without UTF-8 decode crash and hides .sessionPOI when no POI data is present
     await page.setInputFiles('#fileInput', liveLinkPngFixture);
     await page.locator('#chargingSessions .liveLink, #chargingSessions .chargingSession').first().waitFor({ timeout: 15_000 });
     const liveLinkPngCheck = await page.evaluate(() => ({
@@ -356,7 +389,7 @@ try {
         await page.locator('#liveLinkTrustDialog').waitFor({ state: 'hidden', timeout: 5_000 });
     }
 
-    // 10. XSS regression check: untrusted HTML in loaded transparency payload stays inert text
+    // 11. XSS regression check: untrusted HTML in loaded transparency payload stays inert text
     await page.click('#backButton');
     const xssPayload = '<img src=x onerror="window.__xssExecuted=true">';
     const maliciousCTR = JSON.stringify({
@@ -386,7 +419,7 @@ try {
     assert.equal(xssCheck.executed, false, 'Untrusted record content must never execute scripts');
     assert.equal(xssCheck.injectedImgs, 0, 'Untrusted record content must never inject HTML elements');
 
-    // 11. Verify zero CSP violations, zero page errors, and zero same-origin HTTP errors
+    // 12. Verify zero CSP violations, zero page errors, and zero same-origin HTTP errors
     const domCspViolations = await page.evaluate(() => window.__cspViolations);
     assert.deepEqual(domCspViolations, [], `DOM CSP violations detected: ${JSON.stringify(domCspViolations)}`);
     assert.deepEqual(cspConsoleViolations, [], `Console CSP violations detected: ${JSON.stringify(cspConsoleViolations)}`);
@@ -407,6 +440,7 @@ try {
             'dynamic-sha512-integrity',
             'pdf-a3-under-strict-csp',
             'de-to-en-i18n',
+            'verification-report-back-button',
             'binary-qr-livelink-png',
             'xss-regression'
         ]

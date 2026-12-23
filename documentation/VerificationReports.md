@@ -19,6 +19,10 @@ alone, without the live link, the resolved URLs or anything else the session vie
 fetched while showing them, and it says only what those files on their own show. That is
 what makes it replayable by someone who has nothing but the file.
 
+The back button leads from a created report back to the record it was made from, with the same
+session selected. A report opened from a file has no such record, so there it leads to the
+start screen.
+
 **It reads one.** Load a `.vep` or a `.vepl` through "Datensätze laden" or drop it on the
 input area, and the report is shown: what was checked, what the producing application claims
 about itself, which signatures the archive carries and what the report does not establish.

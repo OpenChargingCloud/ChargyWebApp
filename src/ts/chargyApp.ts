@@ -840,6 +840,14 @@ export class ChargyApp {
                                                            serviceResult:  IVerificationServiceResult | null } | null = null;
 
     /**
+     * What a created report was made from, so the back button leads back to it. Null for a
+     * report that was opened from a file: there is no record behind that one.
+     */
+    private          verificationReportSource:           { record:           chargeTransparencyRecord.IChargeTransparencyRecord;
+                                                           selectedSession:  chargeTransparencyRecord.IChargingSession | undefined;
+                                                           inputs:           chargyInterfaces.IFileInfo[] } | null = null;
+
+    /**
      * Copies of exactly the bytes that were handed to the verification, taken before anything
      * parsed, expanded or merged them. Only these can be packaged into a report, so a run
      * whose inputs could not be captured - one with a file that failed to load, or more than
@@ -1464,6 +1472,10 @@ export class ChargyApp {
                 this.showSettingsMenu();
                 return;
             }
+
+            // A created report was opened from a record, so back leads to that record.
+            if (this.showVerificationReportSource())
+                return;
 
             this.updateAvailableScreen.style.display     = "none";
             this.inputDiv.style.flexDirection            = "";
@@ -3470,6 +3482,17 @@ export class ChargyApp {
         if (inputs === null)
             return;
 
+        // Taken before the report replaces the screen, and with it the record.
+        const record = this.currentChargeTransparencyRecord;
+        const source = record === null
+                           ? null
+                           : {
+                                 record:           record,
+                                 selectedSession:  record.chargingSessions?.find(session =>
+                                                       this.sessionElements.get(session)?.classList.contains("activated") === true),
+                                 inputs:           inputs
+                             };
+
         try {
 
             const identity = await currentApplicationIdentity(
@@ -3493,6 +3516,7 @@ export class ChargyApp {
                 origin:        'created',
                 serviceResult: null
             };
+            this.verificationReportSource  = source;
 
             this.renderCurrentVerificationReport();
 
@@ -3584,8 +3608,39 @@ export class ChargyApp {
     private hideVerificationReport(): void
     {
         this.currentVerificationReport                 = null;
+        this.verificationReportSource                  = null;
         this.verificationReportScreenDiv.style.display = "none";
         this.verificationReportScreenDiv.replaceChildren();
+    }
+
+    /**
+     * Leaves a created report for the record it was made from, with the same session selected
+     * and the same input bytes, so another report can be created. The record is drawn anew:
+     * whatever depends on local trust is evaluated as it stands now.
+     * Returns false where there is no such record.
+     */
+    private showVerificationReportSource(): boolean
+    {
+
+        const source = this.verificationReportSource;
+
+        if (source === null)
+            return false;
+
+        this.capturedVerificationInputs = source.inputs;
+        this.showChargeTransparencyRecord(source.record);
+
+        // Drawing a record selects its first session.
+        if (source.selectedSession !== undefined &&
+            source.selectedSession !== source.record.chargingSessions?.[0])
+        {
+            const sessionElement = this.sessionElements.get(source.selectedSession);
+            sessionElement?.click();
+            sessionElement?.scrollIntoView({ block: "nearest" });
+        }
+
+        return true;
+
     }
 
     /**
