@@ -1488,6 +1488,13 @@ body {
                     }
 
 
+                    // Room for the back button, which lies over the bottom of the panel.
+                    #verificationReportScreen {
+                        display:            none;
+                        width:              100%;
+                        margin:             0px 0px 75px 0px;
+                    }
+
                     #inputButtons {
 
                         display:        none;
