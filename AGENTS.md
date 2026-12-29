@@ -1,3 +1,121 @@
+# Working on ChargyWebApp
+
+ChargyWebApp is the browser edition of the Chargy transparency software for
+German *Eichrecht*, MID and AFIR. Its results are used to check whether a charging
+session was measured and billed correctly, so a wrong "valid" is the worst bug it
+can have. When in doubt, show less certainty rather than more.
+
+## What belongs where
+
+| Repository | Owns |
+| --- | --- |
+| ChargyCore.TS (`@open-charging-cloud/chargy-core`) | Parsing, signature checks, exact arithmetic, verification reports and evidence packages. No HTML. |
+| ChargyGUI.TS (`@open-charging-cloud/chargy-gui`) | Rendering, trust stores, POI and live-link helpers shared by the Web, Desktop and Mobile apps. |
+| ChargyWebApp (this one) | The page, file input, navigation, CSP, app-level wiring, build and deployment. |
+
+- Fix a verification error in Core and a shared display error in GUI, not with a
+  workaround here. The fix reaches this app only through a new npm release of
+  that package. Publishing is the maintainer's job, so say when one is needed.
+- In `src/ts`, import from `@open-charging-cloud/chargy-gui` and, for WWCP-POI,
+  from `@open-charging-cloud/chargy-gui/wwcp-poi`. Core comes with GUI. Direct
+  imports of `chargy-core` or `wwcp-poi` are for tests and `build-tools` only.
+- Several modules in `src/ts` only re-export from chargy-gui, for example
+  `safeDOM.ts` and `anchorKeyTrust.ts`. Change those functions in ChargyGUI.TS.
+- `src/ts/chargyApp.ts` is a large legacy file with relaxed lint rules. Put new
+  features in modules of their own and keep only the wiring there.
+
+## Rules for the code
+
+- Never put file or network content into the page as HTML. Use `textContent` and
+  the helpers in `safeDOM.ts`. `src/ts` contains no `innerHTML`; keep it so.
+- Keep the production CSP in `src/index.html` and `webpack.config.cjs` strict: no
+  `unsafe-inline` or `unsafe-eval` for scripts. Production builds must keep
+  refusing the test-bench switches and the stand-in verification service.
+- `src/trust/` holds the production trust roots. Never add test keys to it.
+- Every text needs German and English in `src/i18n.json`; a test checks this. Keep
+  buttons named and the page usable by keyboard and at 390 px width.
+- Many fixtures are signed, so their bytes matter. `.gitattributes` sets LF
+  everywhere. Do not reformat fixtures or change their line endings.
+- TypeScript is strict, including `exactOptionalPropertyTypes` and
+  `noUncheckedIndexedAccess`. Outside `chargyApp.ts`, most lint rules are errors.
+
+## Commands
+
+Node.js 24.11.0 or later is required. Run `npm ci` after every pull that changes
+`package-lock.json`; an outdated `node_modules` makes the build fail in the SBOM
+step with `ELSPROBLEMS`.
+
+```bash
+npm ci                          # Install exactly what the lockfile says
+npx playwright install chromium # Once, and after a Playwright update
+npm start                       # Development server on http://localhost:1608
+
+npm run typecheck
+npm run test:typecheck
+npm run lint
+npm test
+npm run verify                  # The four above plus the production build
+npm run verify:browser          # Production build checked in headless Chromium
+```
+
+- Before calling a change finished, run `npm run verify`. If it affects the page,
+  run `npm run verify:browser` too; `verify` does not include it.
+- `verify:browser:run` and the `docs:screenshots:*:capture` scripts use the
+  existing `build/`. Build for production first, or they check an old state.
+- When fixing a bug, add a test that fails without the fix.
+- CI runs on Linux with Node 24.11.0 and 26 and on Windows with Node 24. The
+  browser check and the screenshots run only on Linux with Node 26.
+
+## Dependencies
+
+- `npm run build` creates an SBOM with `cyclonedx-npm`, which stops at any package
+  that `npm ls` calls invalid or missing. So `npm ls --all` must exit without an
+  error after every dependency change.
+- Check that with npm 11.6.1 as well as your own version. It comes with Node
+  24.11.0 in CI and judges nested `overrides` differently from npm 12: a tree that
+  npm 12 accepts has already turned CI red.
+
+  ```bash
+  npm ls --all
+  npx npm@11.6.1 ls --all
+  ```
+
+- Two `overrides` are workarounds. Remove them once upstream no longer needs them:
+  - `vite` → `sass`: vite, used only by vitest, still asks for sass 1.
+  - `renderkid`: html-webpack-plugin uses it to format build errors, and its own
+    ranges lead to versions of `css-what` and `domutils` with known advisories.
+- `typescript` stays at an exact 6.0.x until `typescript-eslint` supports a newer
+  release. `playwright` is pinned exactly because it determines the browser that
+  takes the documentation screenshots.
+- Do not leave `npm audit` findings open without saying so. Resolve them, or name
+  the package and why it cannot be resolved yet.
+
+## Version and release
+
+- The app version is in `package.json` and `package-lock.json`. Change both with
+  `npm version <version> --no-git-tag-version`. Other places that say `1.6.0` are
+  fixtures or reference data for that release; `versions/versions.json` belongs to
+  the Desktop app. Leave them alone.
+- A verification report names the commit of the build only if `CHARGY_COMMIT` holds
+  the full hash while building. Otherwise it says `null`. Neither the npm scripts
+  nor CI set it, so set it by hand for a release build.
+- The About screen compares the app's hash with the one published for its version.
+  Do not change how `computeApplicationSHA512` forms it; see
+  `documentation/VerificationReports.md`.
+- Release tags are annotated and named `v<version>`.
+
+## Git
+
+- Commit, tag or push only when the maintainer asks for it. Never force-push or
+  move a published tag without an explicit request.
+- Larger features go on a branch with a GitHub pull request. Small fixes go
+  directly to `master`.
+- Leave changes you did not make alone, and do not include them in your commits.
+- When asked to push, push to all three remotes: `origin`, `git2` and `github`. The
+  GitHub repository is public, so pushing there is publishing.
+- For a security problem follow `SECURITY.md`, and do not describe it in a public
+  commit, branch or fixture before the fix is released.
+
 # Documentation screenshots
 
 When UI/UX changes affect TrustAnchor preview, import, fingerprint rendering,
