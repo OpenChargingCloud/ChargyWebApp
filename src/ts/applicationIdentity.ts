@@ -41,11 +41,11 @@ import {
  * `CHARGY_COMMIT=<full sha>` in the environment of the build is how a release states which
  * commit it was built from; without it the report says so by writing null.
  */
-export const buildCommit: string | null =
+export const buildCommit =
     typeof __CHARGY_COMMIT__ !== "undefined" ? __CHARGY_COMMIT__ : null;
 
 /** Exact version of the chargy-gui build that is bundled, not the range package.json asks for. */
-export const guiVersion: string | null =
+export const guiVersion =
     typeof __CHARGY_GUI_VERSION__ !== "undefined" ? __CHARGY_GUI_VERSION__ : null;
 
 export interface ApplicationIdentitySources {

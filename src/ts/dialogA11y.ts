@@ -53,7 +53,7 @@ export function getFocusableElements(container: HTMLElement): HTMLElement[] {
         if (!isElementVisible(candidate))
             return false;
 
-        let current: HTMLElement | null = candidate.parentElement;
+        let current = candidate.parentElement;
         while (current !== null && current !== container)
         {
             if (!isElementVisible(current))

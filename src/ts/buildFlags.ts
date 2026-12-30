@@ -34,11 +34,11 @@
 // DefinePlugin does not run - a unit test, a bundler configured elsewhere:
 // an undefined constant reads as "not allowed", never as "allowed".
 
-export const allowInsecureTransports: boolean =
+export const allowInsecureTransports =
     typeof __CHARGY_ALLOW_INSECURE_TRANSPORTS__ !== "undefined" &&
            __CHARGY_ALLOW_INSECURE_TRANSPORTS__;
 
-export const allowPrivateNetworkTransports: boolean =
+export const allowPrivateNetworkTransports =
     typeof __CHARGY_ALLOW_PRIVATE_NETWORK_TRANSPORTS__ !== "undefined" &&
            __CHARGY_ALLOW_PRIVATE_NETWORK_TRANSPORTS__;
 
@@ -51,6 +51,6 @@ export const allowPrivateNetworkTransports: boolean =
  *     npm run start:verification-service
  *     npm run bundle -- --env standInVerificationService
  */
-export const standInVerificationService: boolean =
+export const standInVerificationService =
     typeof __CHARGY_STANDIN_VERIFICATION_SERVICE__ !== "undefined" &&
            __CHARGY_STANDIN_VERIFICATION_SERVICE__;

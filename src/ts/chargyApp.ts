@@ -4303,10 +4303,10 @@ export class ChargyApp {
                                            preservePollState: boolean = false) : void
     {
 
-        const previousMapLocation: L.LatLng|undefined = this.currentChargeTransparencyLiveLink != null &&
-                                                       this.markers.length === 1
-                                                           ? (this.markers[0] as L.Marker).getLatLng()
-                                                           : undefined;
+        const previousMapLocation = this.currentChargeTransparencyLiveLink != null &&
+                                    this.markers.length === 1
+                                        ? (this.markers[0] as L.Marker).getLatLng()
+                                        : undefined;
 
         if (!preservePollState && this.currentChargeTransparencyLiveLink !== LiveLink)
         {
