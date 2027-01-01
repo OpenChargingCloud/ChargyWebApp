@@ -2,7 +2,7 @@ import {readLiveSessionDocument} from '@open-charging-cloud/chargy-gui';
 import {observeRejectedLiveCandidate,restoreObservedLive,prepareLivePOIState,originalLiveInput,checkLivePOISession} from './livePOISession';
 import type {LivePOIState,LivePOICheck} from './livePOISession';
 /*
- * Copyright (c) 2018-2026 GraphDefined GmbH <achim.friedland@graphdefined.com>
+ * Copyright (c) 2018-2027 GraphDefined GmbH <achim.friedland@graphdefined.com>
  * This file is part of Chargy WebApp <https://github.com/OpenChargingCloud/ChargyWebApp>
  *
  * Licensed under the Affero GPL license, Version 3.0 (the "License");
@@ -8825,7 +8825,7 @@ export class ChargyApp {
 
 new ChargyApp(
     "",
-    "© 2018-2026 GraphDefined GmbH",
+    "© 2018-2027 GraphDefined GmbH",
     "https://chargy.charging.cloud/apps/web/versions",
     true, // Show Feedback Section
     ["support@open.charging.cloud", "?subject=Chargy%20WebApp%20Support"],
